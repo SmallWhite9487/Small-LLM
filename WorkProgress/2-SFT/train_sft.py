@@ -8,9 +8,12 @@ from pathlib import Path
 import torch
 from torch.utils.data import DataLoader, Dataset
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress" / "1-Training"))
+sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress"))
 sys.path.insert(0, str(PROJECT_ROOT))
 
+from configuration import load_config, resolve_config_path
 from main import GPTModel, Tokenizer
 
 
@@ -64,13 +67,22 @@ def collate_batch(batch, pad_token_id):
 
 
 def main():
+    training_config = load_config()["sft"]
     parser = argparse.ArgumentParser(description="Instruction fine-tune a local GPT checkpoint.")
-    parser.add_argument("--checkpoint", type=Path, default=PROJECT_ROOT / "gpt_checkpoint.pt")
-    parser.add_argument("--data", type=Path, default=Path(__file__).with_name("instructions.jsonl"))
-    parser.add_argument("--output", type=Path, default=Path(__file__).with_name("sft_checkpoint.pt"))
-    parser.add_argument("--epochs", type=int, default=1024)
-    parser.add_argument("--batch-size", type=int, default=24)
-    parser.add_argument("--learning-rate", type=float, default=1e-5)
+    parser.add_argument(
+        "--checkpoint",
+        type=Path,
+        default=resolve_config_path(training_config["checkpoint_path"]),
+    )
+    parser.add_argument(
+        "--data", type=Path, default=resolve_config_path(training_config["data_path"])
+    )
+    parser.add_argument(
+        "--output", type=Path, default=resolve_config_path(training_config["output_path"])
+    )
+    parser.add_argument("--epochs", type=int, default=training_config["epochs"])
+    parser.add_argument("--batch-size", type=int, default=training_config["batch_size"])
+    parser.add_argument("--learning-rate", type=float, default=training_config["learning_rate"])
     args = parser.parse_args()
 
     if not args.checkpoint.is_file():
@@ -85,10 +97,18 @@ def main():
     dataloader = DataLoader(
         dataset,
         batch_size=args.batch_size,
-        shuffle=True,
+        shuffle=training_config["shuffle"],
+        drop_last=training_config["drop_last"],
+        num_workers=training_config["num_workers"],
         collate_fn=lambda batch: collate_batch(batch, tokenizer.enc.eot_token),
     )
-    optimizer = torch.optim.AdamW(model.parameters(), lr=args.learning_rate)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=args.learning_rate,
+        weight_decay=training_config["weight_decay"],
+        betas=tuple(training_config["betas"]),
+        eps=training_config["epsilon"],
+    )
     training_started_at = datetime.now(timezone.utc)
     training_started = time.perf_counter()
 
@@ -104,6 +124,7 @@ def main():
         print(f"Epoch {epoch + 1}/{args.epochs}, loss: {total_loss / len(dataloader):.4f}")
 
     training_seconds = time.perf_counter() - training_started
+    args.output.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
             "model_state_dict": model.state_dict(),
@@ -115,6 +136,7 @@ def main():
                 "epochs": args.epochs,
                 "batch_size": args.batch_size,
                 "learning_rate": args.learning_rate,
+                "weight_decay": training_config["weight_decay"],
                 "examples": len(dataset),
             },
         },

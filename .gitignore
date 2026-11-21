@@ -1,9 +1,17 @@
 # Local model artifacts and training data
-gpt_checkpoint.pt
-SFT/sft_checkpoint.pt
-raw_text/*
-!raw_text/.gitkeep
-temp_raw_text/
+Models/1-GPT_Checkpoint.pt
+Models/2-SFT_Checkpoint.pt
+Models/3-RLHF_Checkpoint.pt
+Models/3-RLHF_Reward_Model.pt
+TrainingData/Temp_Preferences.jsonl
+TrainingData/raw_text/*
+!TrainingData/raw_text/.gitkeep
+TrainingData/temp_raw_text/*
+!TrainingData/temp_raw_text/.gitkeep
+WorkProgress/4-Deployment/dashboard.sqlite3*
+WorkProgress/4-Deployment/Logs/
+WorkProgress/4-Deployment/test_dashboard.py
+WorkProgress/3-RLHF/test_rlhf.py
 
 # Local Python environments and generated caches
 venv_gpu/
@@ -12,8 +20,6 @@ __pycache__/
 *.py[codz]
 
 # Local helper scripts
-pull.cmd
-
 # Environment and editor files
 .env
 .vscode/

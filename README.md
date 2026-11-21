@@ -1,73 +1,123 @@
 # Small-LLM
 
-Small-LLM is an educational project for building a compact, GPT-style language model with PyTorch. It includes a pretraining pipeline, optional instruction fine-tuning, a text-collection crawler, and a local web chat app. Text is tokenized with `tiktoken`; training uses CUDA when available and otherwise runs on the CPU.
+Small-LLM is an educational project for training a compact GPT-style language model with PyTorch. The workflow is organized into text collection, pretraining, supervised fine-tuning (SFT), reinforcement learning from human feedback (RLHF), and deployment. Tokenization uses `tiktoken`; training uses CUDA when available and otherwise runs on the CPU.
 
-## Getting started
+## Project layout
 
-Run commands from the project root. Install the dependencies for the workflow you plan to use:
+- `WorkProgress/0-Web Crawler/` — Wikisource crawler and its dependencies.
+- `WorkProgress/1-Training/` — GPT architecture and pretraining workflow.
+- `WorkProgress/2-SFT/` — supervised fine-tuning workflow.
+- `WorkProgress/3-RLHF/` — reward-model and PPO workflows.
+- `WorkProgress/4-Deployment/` — bilingual training website, stage pages, model chat app, and dependencies.
+- `Models/` — model checkpoints from each training stage.
+- `TrainingData/raw_text/` — text corpus used for pretraining.
+- `TrainingData/temp_raw_text/` — crawler staging area.
+- `TrainingData/Config.json` — stage-specific settings for the crawler, training, RLHF, and deployment.
+- `TrainingData/RLHF_Preferences.jsonl` — reviewed preference pairs used by RLHF.
+- `TrainingData/Temp_Preferences.jsonl` — locally collected chat preferences awaiting review.
+- `TrainingData/SFT-Instructions.jsonl` — instruction examples used for SFT.
+
+Model checkpoints use these names:
+
+1. `Models/1-GPT_Checkpoint.pt` — pretrained GPT model.
+2. `Models/2-SFT_Checkpoint.pt` — instruction fine-tuned model.
+3. `Models/3-RLHF_Checkpoint.pt` — PPO-optimized policy.
+
+The auxiliary reward model is saved as `Models/3-RLHF_Reward_Model.pt`.
+
+Change training hyperparameters and default input/output paths in `TrainingData/Config.json`. Command-line arguments override config values where supported.
+
+## Setup
+
+Run commands from the project root. Install the base training dependencies:
 
 ```bash
 python -m pip install torch tiktoken
 ```
 
-For the crawler and web app, install their additional dependencies:
+Install the crawler and web application dependencies:
 
 ```bash
-python -m pip install -r "Web Crawler/requirements.txt"
-python -m pip install -r "Deployment/requirements.txt"
+python -m pip install -r "WorkProgress/0-Web Crawler/requirements.txt"
+python -m pip install -r "WorkProgress/4-Deployment/requirements.txt"
 ```
 
-## Pretraining
+On Windows, if you launch with `venv_gpu`, use `.\venv_gpu\Scripts\python.exe -m pip` instead of `python -m pip` for each install command so the dashboard and chat app use the installed packages.
 
-Add UTF-8 `.txt` files to `raw_text/`. The loader searches this folder and its subfolders. Then start training:
+## Start the training website
+
+From the project root, start the Flask website with the Python environment that has the project dependencies installed:
+
+```powershell
+.\venv_gpu\Scripts\python.exe "WorkProgress\4-Deployment\dashboard.py"
+```
+
+Alternatively, run `START-WebUI.cmd` to use `venv_gpu` and open the dashboard. If you are not using `venv_gpu`, start the dashboard with your chosen Python interpreter after installing all dependencies into that same environment.
+
+Open `http://127.0.0.1:5012`. The sidebar has independent pages for the crawler, GPT pretraining, SFT, RLHF, and deployment. Each page has editable, validated settings for that stage, explanations, live process logs, and start/stop controls. Use the sidebar switches for English or Traditional Chinese and the light or dark theme. The dashboard starts workflows with the same Python interpreter it uses, so install all dependencies in that environment.
+
+## 1. Collect text (optional)
+
+To enable Gemini filtering, copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `GEMINI_MODEL`. Then run:
 
 ```bash
-python main.py
+python "WorkProgress/0-Web Crawler/wikisource_crawler.py"
 ```
 
-The script trains the model, asks whether to save a checkpoint as `gpt_checkpoint.pt`, and generates sample text from the prompt `One day,`. Training settings are defined near the bottom of `main.py`. The default run is substantial and may take a long time, especially on CPU.
+The crawler stages downloaded text under `TrainingData/temp_raw_text/`. After stopping the crawler, you can choose to filter staged files; accepted files are saved under `TrainingData/raw_text/`. If filtering is skipped, move the staged files into `TrainingData/raw_text/` before pretraining.
+Adjust crawl pacing, retries, and download limits on the crawler page; credentials for optional Gemini filtering remain in `.env`.
 
-## Optional workflows
+## 2. Pretrain the GPT model
 
-### Collecting training text
-
-The Wikisource crawler stages downloaded texts in `temp_raw_text/`. To enable its optional Gemini filtering, copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `GEMINI_MODEL`. Run the crawler with:
+Add UTF-8 `.txt` files under `TrainingData/raw_text/`, then run:
 
 ```bash
-python "Web Crawler/wikisource_crawler.py"
+python "WorkProgress/1-Training/main.py"
 ```
 
-When you stop the crawler, it offers to filter the staged files. Filtered files are saved under `raw_text/`; if filtering is skipped, staged files remain in `temp_raw_text/` and can be moved to `raw_text/` manually.
+The script asks whether to save the model to `Models/1-GPT_Checkpoint.pt`, then generates a sample beginning with `One day,`. Default training is substantial and may take a long time, especially on CPU.
 
-### Instruction fine-tuning
+## 3. Run SFT
 
-After pretraining, prepare instruction examples in `SFT/instructions.jsonl` and run:
+Edit or extend `TrainingData/SFT-Instructions.jsonl`, then run:
 
 ```bash
-python "SFT/train_sft.py"
+python "WorkProgress/2-SFT/train_sft.py"
 ```
 
-By default, this loads `gpt_checkpoint.pt` and saves the fine-tuned model as `SFT/sft_checkpoint.pt`.
+By default, this loads `Models/1-GPT_Checkpoint.pt` and saves `Models/2-SFT_Checkpoint.pt`.
 
-### Local chat app
+## 4. Run RLHF
 
-Start the Flask app with:
+The RLHF stage page collects preference labels interactively when needed. Since SFT examples only contain the reference answer, a person compares it with a generated response and chooses the preferred answer:
+
+```json
+{"prompt":"Explain gravity simply.","chosen":"Gravity is the force that pulls objects toward each other.","rejected":"Gravity is a type of light."}
+```
+
+When the preference file is missing, the RLHF page opens an interactive comparison of an SFT answer and a generated answer. Select the better response in the web console to create preference labels. To collect more labels later, run:
 
 ```bash
-python "Deployment/app.py"
+python "WorkProgress/3-RLHF/collect_preferences.py" --append
 ```
 
-By default, it serves the chat UI at `http://127.0.0.1:5002` and loads `SFT/sft_checkpoint.pt`.
+For meaningful alignment, collect a diverse set of human comparisons; the default collection count is only a starting point and can be changed in `TrainingData/Config.json`.
 
-## Project files
+Then train the preference reward model and optimize the SFT model with PPO:
 
-- `main.py` — tokenizer, text loader, dataset and data loader, GPT model, training loop, checkpoint saving, and text generation.
-- `raw_text/` — pretraining corpus; the crawler's filtered output is also saved here.
-- `temp_raw_text/` — crawler staging area for downloaded texts.
-- `SFT/train_sft.py` — instruction fine-tuning script.
-- `SFT/instructions.jsonl` — instruction-tuning examples.
-- `SFT/sft_checkpoint.pt` — fine-tuned model checkpoint.
-- `Web Crawler/wikisource_crawler.py` — Wikisource crawler and optional Gemini-based text filtering.
-- `Deployment/app.py` — local Flask chat interface.
-- `gpt_checkpoint.pt` — pretrained model checkpoint used by the fine-tuning workflow.
-- `.env.example` — example configuration for the crawler; keep API keys in `.env` and do not commit them.
+```bash
+python "WorkProgress/3-RLHF/train_reward_model.py"
+python "WorkProgress/3-RLHF/train_ppo.py"
+```
+
+The reward model freezes its GPT backbone by default. Pass `--train-backbone` to fine-tune it too, at a substantially higher memory cost. PPO saves its policy to `Models/3-RLHF_Checkpoint.pt`.
+
+The deployment stage page starts the chat app at the configured local port (default `http://127.0.0.1:5002`), using the configured checkpoint and generation settings. It opens a browser tab when the server is ready; if popups are blocked, use the deployment URL on the page. The chat app prefers the RLHF checkpoint and falls back to SFT when the default RLHF checkpoint is unavailable.
+
+The chat page supports English, Traditional Chinese, and a dark theme. Its cache indicator reports whether the input-language translation was reused from the current process's bounded, in-memory cache; it is not a model KV-cache or generated-response cache. Language detection and translation may use external services.
+
+Chat training mode is opt-in. Each submitted message is saved to `TrainingData/Temp_Preferences.jsonl` before generation, and two answers are presented for comparison. Empty or duplicate responses are retried up to four total generations, using a higher sampling temperature for the final two; this can take longer and does not guarantee better answers. If only one answer is available, you can optionally write a better answer to compare with it; this correction is translated to English when necessary. Records marked `selected` contain the English `prompt`, `chosen`, and `rejected` values used by the model, plus the original message and displayed answers. Pending or failed records are not valid training pairs. Review the selected records and manually copy only approved `prompt`/`chosen`/`rejected` JSONL records to `TrainingData/RLHF_Preferences.jsonl`; nothing is merged automatically. Both files can contain private text and are ignored by Git.
+
+Run history and console output are stored in `WorkProgress/4-Deployment/Logs/dashboard.sqlite3`. On the first start after this change, existing history is copied from the old database if present; the old file is retained as a backup. CPU/RAM telemetry is always available; NVIDIA GPU utilization, memory, and temperature are shown when `nvidia-smi` is available. The website binds to `127.0.0.1`; exposing it beyond localhost requires a separately secured deployment with authentication and HTTPS. It only starts the project's fixed workflow scripts.
+
+Model checkpoints, the preference dataset, and collected text are excluded from Git by `.gitignore`.

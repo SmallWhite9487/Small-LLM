@@ -1,4 +1,3 @@
-import os
 import re
 import sys
 from pathlib import Path
@@ -8,6 +7,12 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.data import DataLoader, Dataset
+
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress"))
+
+from configuration import load_config, resolve_config_path
+
 
 class Tokenizer:
     def __init__(self):
@@ -119,6 +124,7 @@ def create_dataloader(
         stride=128,
         shuffle=True,
         drop_last=True,
+        num_workers=0,
     ):
     tokenizer = Tokenizer()
     dataset = GPTDataset(txt, tokenizer, max_length, stride)
@@ -127,7 +133,7 @@ def create_dataloader(
         batch_size=batch_size,
         shuffle=shuffle,
         drop_last=drop_last,
-        num_workers=0,
+        num_workers=num_workers,
     )
     return dataloader
 
@@ -209,7 +215,7 @@ class GPTModel(nn.Module):
         self.final_norm = nn.LayerNorm(emb_dim)
         self.output_head = nn.Linear(emb_dim, vocab_size, bias=False)
 
-    def forward(self, input_ids, targets=None):
+    def forward_hidden(self, input_ids):
         _, seq_len = input_ids.shape
         if seq_len > self.context_length:
             raise ValueError(f"Input length {seq_len} exceeds context length {self.context_length}")
@@ -218,7 +224,11 @@ class GPTModel(nn.Module):
         position_ids = torch.arange(seq_len, device=input_ids.device)
         x = self.embedding_dropout(token_embeddings + self.position_embedding(position_ids))
         x = self.blocks(x)
-        logits = self.output_head(self.final_norm(x))
+        return self.final_norm(x)
+
+    def forward(self, input_ids, targets=None):
+        x = self.forward_hidden(input_ids)
+        logits = self.output_head(x)
 
         loss = None
         if targets is not None:
@@ -296,7 +306,14 @@ def print_model_size(model):
     print(f"Weight size: {weight_bytes / (1024 ** 2):.2f} MiB")
 
 
-def save_checkpoint(model, optimizer, model_config, checkpoint_path="gpt_checkpoint.pt"):
+def save_checkpoint(
+    model,
+    optimizer,
+    model_config,
+    checkpoint_path=PROJECT_ROOT / "Models" / "1-GPT_Checkpoint.pt",
+):
+    checkpoint_path = Path(checkpoint_path)
+    checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     torch.save(
         {
             "model_state_dict": model.state_dict(),
@@ -309,48 +326,73 @@ def save_checkpoint(model, optimizer, model_config, checkpoint_path="gpt_checkpo
 
 
 if __name__ == "__main__":
-    text_path = "raw_text"
-    if not os.path.exists(text_path):
+    training_config = load_config()["pretraining"]
+    text_path = resolve_config_path(training_config["data_path"])
+    if not text_path.exists():
         raise FileNotFoundError(f"Training text not found: {text_path}")
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    if os.path.isdir(text_path):
+    if text_path.is_dir():
         text = FileProcessor(text_path).raw_text
     else:
-        with open(text_path, "r", encoding="utf-8") as file:
+        with text_path.open("r", encoding="utf-8") as file:
             text = file.read()
 
     tokenizer = Tokenizer()
-    context_length = 256
+    context_length = training_config["context_length"]
     dataloader = create_dataloader(
         text,
-        batch_size=10,
+        batch_size=training_config["batch_size"],
         max_length=context_length,
-        stride=context_length,
-        shuffle=True,
-        drop_last=False,
+        stride=training_config["stride"],
+        shuffle=training_config["shuffle"],
+        drop_last=training_config["drop_last"],
+        num_workers=training_config["num_workers"],
     )
     model_config = {
         "vocab_size": tokenizer.enc.n_vocab,
-        "emb_dim": 256,
+        "emb_dim": training_config["embedding_dim"],
         "context_length": context_length,
-        "num_heads": 8,
-        "num_layers": 8,
-        "dropout": 0.1,
+        "num_heads": training_config["num_heads"],
+        "num_layers": training_config["num_layers"],
+        "dropout": training_config["dropout"],
     }
     model = GPTModel(
         **model_config,
     ).to(device)
-    optimizer = torch.optim.AdamW(model.parameters(), lr=3e-4)
+    optimizer = torch.optim.AdamW(
+        model.parameters(),
+        lr=training_config["learning_rate"],
+        weight_decay=training_config["weight_decay"],
+        betas=tuple(training_config["betas"]),
+        eps=training_config["epsilon"],
+    )
 
-    train_model(model, dataloader, optimizer, device, epochs=384, max_batches=1024)
+    train_model(
+        model,
+        dataloader,
+        optimizer,
+        device,
+        epochs=training_config["epochs"],
+        max_batches=training_config["max_batches"],
+    )
     print_model_size(model)
     save_model = input("Save the trained model? [y/N]: ").strip().lower()
     if save_model in {"y", "yes"}:
-        save_checkpoint(model, optimizer, model_config)
-    prompt = "One day,"
+        save_checkpoint(
+            model,
+            optimizer,
+            model_config,
+            resolve_config_path(training_config["checkpoint_path"]),
+        )
+    prompt = training_config["sample_prompt"]
     prompt_ids = torch.tensor([tokenizer.encode(prompt)], device=device)
-    generated_ids = model.generate(prompt_ids, max_new_tokens=256, temperature=0.5, top_k=20)
+    generated_ids = model.generate(
+        prompt_ids,
+        max_new_tokens=training_config["sample_max_new_tokens"],
+        temperature=training_config["sample_temperature"],
+        top_k=training_config["sample_top_k"],
+    )
     print("\nGenerated text:\n" + tokenizer.decode(generated_ids[0].tolist()))
 
 #venv_gpu\Scripts\activate

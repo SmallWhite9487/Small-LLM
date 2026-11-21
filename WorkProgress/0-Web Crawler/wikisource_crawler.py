@@ -1,7 +1,7 @@
 """Collect Wikisource works, then Gemini-filter them after the crawler is stopped.
 
 Configure GEMINI_API_KEY and GEMINI_MODEL in the project .env file, then run:
-    python Web Crawler/wikisource_crawler.py
+    python "WorkProgress/0-Web Crawler/wikisource_crawler.py"
 """
 
 import html
@@ -9,6 +9,7 @@ import json
 import os
 import random
 import re
+import sys
 import time
 from html.parser import HTMLParser
 from pathlib import Path
@@ -25,7 +26,6 @@ API_URL = "https://en.wikisource.org/w/api.php"
 WIKI_URL = "https://en.wikisource.org/wiki/"
 GUTENDEX_API_URL = "https://gutendex.com/books"
 USER_AGENT = "EducationalWikisourceCrawler/1.0 (local text-generation project)"
-GUTENDEX_RANDOM_MAX_PAGE = 100
 CHAPTER_PATTERN = re.compile(r"\b(chapter|book|part|act|scene|canto|volume)\b", re.IGNORECASE)
 SOURCE_URL_PATTERN = re.compile(r"^Source:\s*(\S+)", re.IGNORECASE | re.MULTILINE)
 GUTENBERG_SOURCE_PATTERN = re.compile(
@@ -48,11 +48,24 @@ WIKISOURCE_PAGE_HEADER_PATTERN = re.compile(
 )
 WIKISOURCE_LAYOUT_PATTERN = re.compile(r"\s+Layout\s+\d+\s*$", re.IGNORECASE)
 BLOCK_TAGS = {"blockquote", "dd", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "p", "pre"}
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress"))
+
+from configuration import load_config
+
+
+CRAWLER_CONFIG = load_config()["crawler"]
 FILTERING_BACKGROUND = (
     "The text is from English Wikisource and will be used as pretraining data for an English "
     "language model."
 )
+
+
+def crawler_setting(key, environment_name, default, value_type):
+    value = os.getenv(environment_name)
+    if value is None:
+        value = CRAWLER_CONFIG.get(key, default)
+    return value_type(value)
 
 
 class PageHTMLParser(HTMLParser):
@@ -92,15 +105,23 @@ class PageHTMLParser(HTMLParser):
                 self._current_link_text.append(data)
 
 
-def api_request(parameters, retries=1):
+def api_request(parameters, retries=None):
     parameters = {"format": "json", "formatversion": "2", **parameters}
     query = "&".join(f"{quote(str(key))}={quote(str(value))}" for key, value in parameters.items())
     request = Request(f"{API_URL}?{query}", headers={"User-Agent": USER_AGENT})
-    retry_delay = float(os.getenv("CRAWL_RETRY_DELAY_SECONDS", "10"))
+    retries = retries if retries is not None else crawler_setting(
+        "wikisource_retries", "WIKISOURCE_RETRIES", 1, int
+    )
+    timeout = crawler_setting(
+        "wikisource_timeout_seconds", "WIKISOURCE_TIMEOUT_SECONDS", 30, float
+    )
+    retry_delay = crawler_setting(
+        "wikisource_retry_delay_seconds", "CRAWL_RETRY_DELAY_SECONDS", 10, float
+    )
 
     for attempt in range(retries):
         try:
-            with urlopen(request, timeout=30) as response:
+            with urlopen(request, timeout=timeout) as response:
                 return json.load(response)
         except HTTPError as error:
             if error.code not in {429, 500, 502, 503, 504} or attempt == retries - 1:
@@ -193,9 +214,13 @@ def crawl_work(title, delay, max_chapters, seen_source_urls):
 
 def fetch_url_text(url, max_bytes):
     request = Request(url, headers={"User-Agent": USER_AGENT})
-    retries = int(os.getenv("GUTENDEX_RETRIES", "3"))
-    timeout = float(os.getenv("GUTENDEX_TIMEOUT_SECONDS", "5"))
-    retry_delay = float(os.getenv("CRAWL_RETRY_DELAY_SECONDS", "5"))
+    retries = crawler_setting("gutendex_retries", "GUTENDEX_RETRIES", 3, int)
+    timeout = crawler_setting(
+        "gutendex_download_timeout_seconds", "GUTENDEX_TIMEOUT_SECONDS", 5, float
+    )
+    retry_delay = crawler_setting(
+        "gutendex_download_retry_delay_seconds", "CRAWL_RETRY_DELAY_SECONDS", 5, float
+    )
 
     for attempt in range(retries):
         try:
@@ -222,9 +247,15 @@ def gutendex_books(page, retries=None):
         f"{GUTENDEX_API_URL}?languages=en&mime_type=text%2Fplain&page={page}",
         headers={"User-Agent": USER_AGENT},
     )
-    retries = retries if retries is not None else int(os.getenv("GUTENDEX_RETRIES", "3"))
-    timeout = float(os.getenv("GUTENDEX_TIMEOUT_SECONDS", "15"))
-    retry_delay = float(os.getenv("CRAWL_RETRY_DELAY_SECONDS", "3"))
+    retries = retries if retries is not None else crawler_setting(
+        "gutendex_retries", "GUTENDEX_RETRIES", 3, int
+    )
+    timeout = crawler_setting(
+        "gutendex_api_timeout_seconds", "GUTENDEX_TIMEOUT_SECONDS", 15, float
+    )
+    retry_delay = crawler_setting(
+        "gutendex_api_retry_delay_seconds", "CRAWL_RETRY_DELAY_SECONDS", 3, float
+    )
     last_error = None
 
     for attempt in range(retries):
@@ -246,7 +277,10 @@ def gutendex_books(page, retries=None):
 
 def crawl_random_gutenberg(max_download_bytes, seen_source_urls, random_pages=True):
     page_number = (
-        random.randint(1, int(os.getenv("GUTENDEX_RANDOM_MAX_PAGE", GUTENDEX_RANDOM_MAX_PAGE)))
+        random.randint(
+            1,
+            crawler_setting("gutendex_random_max_page", "GUTENDEX_RANDOM_MAX_PAGE", 100, int),
+        )
         if random_pages
         else 1
     )
@@ -441,7 +475,7 @@ def process_staged_works(temp_directory, output_directory, client, model_names, 
             filtered_text = filter_work(client, model_names, staged_text)
         except Exception as error:
             print(f"  Failed to filter {staged_path.name}: {error}")
-            print("  Stopping filtering; unprocessed files remain in temp_raw_text for a later retry.")
+            print("  Stopping filtering; unprocessed files remain in TrainingData/temp_raw_text for a later retry.")
             break
 
         if filtered_text:
@@ -466,15 +500,24 @@ def main():
     ]
     fallback_models.extend(["gemini-3.5-flash-lite", "gemini-2.5-flash"])
     fallback_models = list(dict.fromkeys(fallback_models))
-    delay = float(os.getenv("CRAWL_DELAY_SECONDS", "3"))
-    max_chapters = int(os.getenv("CRAWL_MAX_CHAPTERS", "200"))
-    max_download_bytes = int(os.getenv("CRAWL_MAX_DOWNLOAD_BYTES", "2000000"))
-    rate_limit_cooldown = float(os.getenv("CRAWL_RATE_LIMIT_COOLDOWN_SECONDS", "900"))
-    gutendex_failure_cooldown = float(
-        os.getenv("GUTENDEX_FAILURE_COOLDOWN_SECONDS", "120")
+    delay = crawler_setting("request_delay_seconds", "CRAWL_DELAY_SECONDS", 3, float)
+    max_chapters = crawler_setting(
+        "max_chapters_per_work", "CRAWL_MAX_CHAPTERS", 200, int
     )
-    output_directory = PROJECT_ROOT / "raw_text"
-    temp_directory = PROJECT_ROOT / "temp_raw_text"
+    max_download_bytes = crawler_setting(
+        "max_download_bytes", "CRAWL_MAX_DOWNLOAD_BYTES", 2000000, int
+    )
+    rate_limit_cooldown = crawler_setting(
+        "rate_limit_cooldown_seconds", "CRAWL_RATE_LIMIT_COOLDOWN_SECONDS", 900, float
+    )
+    gutendex_failure_cooldown = crawler_setting(
+        "gutendex_failure_cooldown_seconds",
+        "GUTENDEX_FAILURE_COOLDOWN_SECONDS",
+        120,
+        float,
+    )
+    output_directory = PROJECT_ROOT / "TrainingData" / "raw_text"
+    temp_directory = PROJECT_ROOT / "TrainingData" / "temp_raw_text"
 
     output_directory.mkdir(parents=True, exist_ok=True)
     temp_directory.mkdir(parents=True, exist_ok=True)
@@ -486,7 +529,7 @@ def main():
     ]
     for _, source_directory, _ in sources:
         source_directory.mkdir(parents=True, exist_ok=True)
-    print("Crawling into source folders under temp_raw_text. Press Ctrl+C to stop.")
+    print("Crawling into source folders under TrainingData/temp_raw_text. Press Ctrl+C to stop.")
     source_index = 0
     cooldowns = {}
     gutendex_failures = 0
@@ -552,7 +595,7 @@ def main():
         preclean_staged_works(temp_directory)
 
     if not confirm("Call the Gemini API to filter staged files?"):
-        print("Gemini filtering skipped. Staged files remain in temp_raw_text.")
+        print("Gemini filtering skipped. Staged files remain in TrainingData/temp_raw_text.")
         return
 
     if not api_key or not model_name:

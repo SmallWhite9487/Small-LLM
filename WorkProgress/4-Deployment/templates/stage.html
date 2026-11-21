@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='icon-web.png') }}">
+  <title>Small-LLM | Stage</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body data-stage="{{ stage }}">
+  <div class="shell">
+    {% include "_sidebar.html" %}
+    <main class="main">
+      <header class="topbar">
+        <div><p class="eyebrow" data-i18n="projectWorkspace">PROJECT WORKSPACE</p><h1 data-i18n="trainingStudio">Training studio</h1></div>
+        <div class="topbar-right">
+          <div class="connection"><span class="pulse"></span><span data-i18n="connectedLocal">Connected · Local</span></div>
+          <img class="profile-icon" src="{{ url_for('static', filename='icon-web.png') }}" alt="">
+        </div>
+      </header>
+      {% include "_metrics.html" %}
+
+      <section class="stage-heading">
+        <div>
+          <p class="eyebrow" id="stageEyebrow">STAGE</p>
+          <h2 id="stageTitle"></h2>
+          <p id="stageDescription" class="stage-description"></p>
+        </div>
+        <button class="run-button stage-run" id="runStage" type="button">
+          <span data-i18n="runStage">Run this stage</span><span>↗</span>
+        </button>
+      </section>
+
+      <section class="stage-layout">
+        <div class="config-panel stage-config">
+          <div class="section-heading">
+            <div><p class="eyebrow" data-i18n="stageSettings">STAGE SETTINGS</p><h2 data-i18n="customizeStage">Customize this stage</h2></div>
+            <button class="save-button" id="saveStageConfig" type="button" data-i18n="saveChanges">Save changes</button>
+          </div>
+          <p class="stage-config-note" data-i18n="stageSettingsHelp">These settings apply only to this stage. Changes take effect on the next run.</p>
+          <form id="stageConfigForm"><div id="configFields" class="config-fields"></div></form>
+          <div id="configMessage" class="config-message" role="status"></div>
+        </div>
+        <aside class="stage-info">
+          <article class="info-card">
+            <p class="eyebrow" data-i18n="aboutStage">ABOUT THIS STAGE</p>
+            <h3 id="stageInfoTitle"></h3>
+            <p id="stageInfoText"></p>
+          </article>
+          <article class="info-card output-card">
+            <p class="eyebrow" data-i18n="stageOutput">OUTPUT</p>
+            <code><a id="stageOutput" {% if stage == 'deployment' %}target="_blank" rel="noopener"{% endif %}></a></code>
+          </article>
+          <article class="info-card tip-card">
+            <p class="eyebrow" data-i18n="helpfulTip">HELPFUL TIP</p>
+            <p id="stageTip"></p>
+          </article>
+        </aside>
+      </section>
+
+      {% include "_console.html" %}
+      <footer><span data-i18n="footerLocal">Small-LLM Training Studio · Runs locally on this machine</span><a href="/" data-i18n="backToOverview">← Back to overview</a></footer>
+    </main>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+</body>
+</html>

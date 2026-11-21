@@ -1,0 +1,21 @@
+<section class="console-section" id="console">
+  <div class="console-panel">
+    <div class="console-header">
+      <div><p class="eyebrow" data-i18n="execution">EXECUTION</p><h2 data-i18n="liveConsole">Live console</h2></div>
+      <div class="console-controls">
+        <select id="runHistory" aria-label="Run history"><option value="" data-i18n="currentRun">Current run</option></select>
+        <button class="stop-button" id="stopButton" type="button" disabled data-i18n="stop">Stop</button>
+      </div>
+    </div>
+    <div class="terminal">
+      <div class="terminal-bar"><div class="window-dots"><i></i><i></i><i></i></div><span id="terminalTitle">small-llm — output</span><span class="terminal-live" id="terminalLive">● LIVE</span></div>
+      <pre id="logOutput" aria-live="polite"></pre>
+    </div>
+    <form id="inputForm" class="input-row">
+      <span class="prompt-mark">&gt;_</span>
+      <input id="workflowInput" type="text" maxlength="1000" autocomplete="off" data-i18n-placeholder="inputPlaceholder" placeholder="Type a response for the running workflow...">
+      <button type="submit" data-i18n="send">Send</button>
+    </form>
+    <p class="input-hint" data-i18n="inputHint">Use this input for prompts such as saving a checkpoint, crawler cleanup, or preference labels.</p>
+  </div>
+</section>

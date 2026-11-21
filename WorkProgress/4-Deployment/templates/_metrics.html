@@ -1,0 +1,25 @@
+<section class="metric-grid" aria-label="System metrics">
+  <article class="metric-card">
+    <div class="metric-head"><span data-i18n="cpuUsage">CPU USAGE</span><span class="metric-icon">⌁</span></div>
+    <div class="metric-value"><strong id="cpuValue">—</strong><span>%</span></div>
+    <div class="meter"><i id="cpuMeter"></i></div>
+    <div class="metric-foot" data-i18n="hostProcessor">Host processor</div>
+  </article>
+  <article class="metric-card">
+    <div class="metric-head"><span data-i18n="memoryUsage">MEMORY</span><span class="metric-icon">▥</span></div>
+    <div class="metric-value"><strong id="ramValue">—</strong><span id="ramPercent">—</span></div>
+    <div class="meter"><i id="ramMeter"></i></div>
+    <div class="metric-foot" id="ramDetail">—</div>
+  </article>
+  <article class="metric-card gpu-card">
+    <div class="metric-head"><span data-i18n="gpuUsage">GPU</span><span class="metric-icon">◈</span></div>
+    <div class="metric-value"><strong id="gpuValue">—</strong><span id="gpuTemperature">—</span></div>
+    <div class="meter"><i id="gpuMeter"></i></div>
+    <div class="metric-foot" id="gpuDetail" data-i18n="gpuUnavailable">Waiting for NVIDIA GPU</div>
+  </article>
+  <article class="metric-card status-card">
+    <div class="metric-head"><span data-i18n="activeJob">ACTIVE JOB</span><span class="status-dot" id="jobDot"></span></div>
+    <div class="job-state" id="jobState" data-i18n="idle">Idle</div>
+    <div class="metric-foot" id="jobDetail" data-i18n="noWorkflowRunning">No workflow running</div>
+  </article>
+</section>

@@ -1,0 +1,20 @@
+<aside class="sidebar">
+  <a class="brand" href="/">
+    <img class="brand-mark" src="{{ url_for('static', filename='icon-web.png') }}" alt="">
+    <span><strong>SMALL-LLM</strong><small data-i18n="trainingStudioLabel">TRAINING STUDIO</small></span>
+  </a>
+  <div class="side-label" data-i18n="workspace">WORKSPACE</div>
+  <nav class="nav">
+    <a class="nav-item {% if not stage %}active{% endif %}" href="/"><span>◫</span><span data-i18n="overview">Overview</span></a>
+    <a class="nav-item {% if stage == 'crawler' %}active{% endif %}" href="/stage/crawler"><span class="stage-index">00</span><span data-i18n="crawlerTitle">Web crawler</span></a>
+    <a class="nav-item {% if stage == 'pretraining' %}active{% endif %}" href="/stage/pretraining"><span class="stage-index">01</span><span data-i18n="pretrainingTitle">GPT pretraining</span></a>
+    <a class="nav-item {% if stage == 'sft' %}active{% endif %}" href="/stage/sft"><span class="stage-index">02</span><span data-i18n="sftTitle">Supervised fine-tuning</span></a>
+    <a class="nav-item {% if stage == 'rlhf' %}active{% endif %}" href="/stage/rlhf"><span class="stage-index">03</span><span data-i18n="rlhfTitle">Human feedback (RLHF)</span></a>
+    <a class="nav-item {% if stage == 'deployment' %}active{% endif %}" href="/stage/deployment"><span class="stage-index">04</span><span data-i18n="deploymentTitle">Deployment</span></a>
+  </nav>
+  <div class="sidebar-bottom">
+    <div class="local-badge"><span class="pulse"></span><span data-i18n="localOnly">Local machine only</span></div>
+    <button class="language-switch" id="themeToggle" type="button" aria-pressed="false"></button>
+    <button class="language-switch" id="languageToggle" type="button">繁體中文</button>
+  </div>
+</aside>

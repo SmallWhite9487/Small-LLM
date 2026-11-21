@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#101827">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='icon-web.png') }}">
+  <title>Small-LLM | Training Studio</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='dashboard.css') }}">
+</head>
+<body data-stage="">
+  <div class="shell">
+    {% include "_sidebar.html" %}
+    <main class="main">
+      <header class="topbar">
+        <div><p class="eyebrow" data-i18n="projectWorkspace">PROJECT WORKSPACE</p><h1 data-i18n="trainingStudio">Training studio</h1></div>
+        <div class="topbar-right">
+          <div class="connection"><span class="pulse"></span><span data-i18n="connectedLocal">Connected · Local</span></div>
+          <img class="profile-icon" src="{{ url_for('static', filename='icon-web.png') }}" alt="">
+        </div>
+      </header>
+
+      <section class="welcome" id="overview">
+        <div>
+          <div class="eyebrow light" data-i18n="modelLifecycle">MODEL LIFECYCLE</div>
+          <h2 data-i18n="welcomeTitle">Train and deploy Small-LLM, one stage at a time.</h2>
+          <p data-i18n="welcomeCopy">Each stage has its own page, explained settings, live logs, and controls.</p>
+        </div>
+        <img class="welcome-icon" src="{{ url_for('static', filename='icon-web.png') }}" alt="">
+      </section>
+
+      {% include "_metrics.html" %}
+
+      <section class="section-block">
+        <div class="section-heading">
+          <div><p class="eyebrow" data-i18n="pipeline">PIPELINE</p><h2 data-i18n="chooseStage">Choose a stage</h2></div>
+          <span class="section-note" data-i18n="stagePageNote">Open a stage to edit its settings and run it</span>
+        </div>
+        <div class="workflow-grid overview-grid">
+          <a class="workflow-card stage-link" href="/stage/crawler">
+            <div class="workflow-top"><span class="stage-icon crawler">⌕</span><span class="stage-number">00</span></div>
+            <h3 data-i18n="crawlerTitle">Web crawler</h3><p data-i18n="crawlerCopy">Collect and prepare public-domain text.</p>
+            <div class="stage-output">TrainingData/temp_raw_text</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+          </a>
+          <a class="workflow-card stage-link" href="/stage/pretraining">
+            <div class="workflow-top"><span class="stage-icon pretrain">⌘</span><span class="stage-number">01</span></div>
+            <h3 data-i18n="pretrainingTitle">GPT pretraining</h3><p data-i18n="pretrainingCopy">Train the base model on the text corpus.</p>
+            <div class="stage-output">Models/1-GPT_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+          </a>
+          <a class="workflow-card stage-link" href="/stage/sft">
+            <div class="workflow-top"><span class="stage-icon sft">✳</span><span class="stage-number">02</span></div>
+            <h3 data-i18n="sftTitle">Supervised fine-tuning</h3><p data-i18n="sftCopy">Teach the model from instruction examples.</p>
+            <div class="stage-output">Models/2-SFT_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+          </a>
+          <a class="workflow-card stage-link" href="/stage/rlhf">
+            <div class="workflow-top"><span class="stage-icon rlhf">◇</span><span class="stage-number">03</span></div>
+            <h3 data-i18n="rlhfTitle">Human feedback (RLHF)</h3><p data-i18n="rlhfCopy">Collect preferences, train a reward model, then run PPO.</p>
+            <div class="stage-output">Models/3-RLHF_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+          </a>
+          <a class="workflow-card stage-link" href="/stage/deployment">
+            <div class="workflow-top"><span class="stage-icon deployment">↗</span><span class="stage-number">04</span></div>
+            <h3 data-i18n="deploymentTitle">Deployment</h3><p data-i18n="deploymentCopy">Launch the chat website with a selected model.</p>
+            <div class="stage-output">http://127.0.0.1:5002</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+          </a>
+        </div>
+      </section>
+
+      <footer><span data-i18n="footerLocal">Small-LLM Training Studio · Runs locally on this machine</span><a href="#overview" data-i18n="backToTop">Back to top ↑</a></footer>
+    </main>
+  </div>
+  <script src="{{ url_for('static', filename='dashboard.js') }}" defer></script>
+</body>
+</html>
