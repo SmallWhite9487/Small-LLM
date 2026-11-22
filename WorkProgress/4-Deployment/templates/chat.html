@@ -35,11 +35,17 @@
           <article class="choice"><h4> A </h4><pre id="responseA"></pre><button type="button" data-choice="A" data-i18n="chooseA">Choose A</button></article>
           <article class="choice"><h4> B </h4><pre id="responseB"></pre><button type="button" data-choice="B" data-i18n="chooseB">Choose B</button></article>
         </div>
+        <button id="writeCorrection" class="secondary" type="button" data-i18n="writeCorrection">Write my own answer</button>
       </div>
       <div id="correction" class="response" hidden>
-        <h3 data-i18n="oneAnswer">Only one distinct model answer was available</h3>
+        <h3 id="correctionTitle" data-i18n="oneAnswer">Only one distinct model answer was available</h3>
         <p class="notice" data-i18n="correctionHelp">If this answer is not good enough, write a better answer. Your answer will be translated to English if needed and saved for review; nothing is merged automatically.</p>
         <pre id="originalAnswer"></pre>
+        <fieldset id="rejectedChoices" hidden>
+          <legend data-i18n="chooseRejected">Which model answer is worse than yours?</legend>
+          <label><input type="radio" name="rejectedChoice" value="A"> <span data-i18n="rejectA">Answer A</span></label>
+          <label><input type="radio" name="rejectedChoice" value="B"> <span data-i18n="rejectB">Answer B</span></label>
+        </fieldset>
         <label for="improvedAnswer" data-i18n="improvedAnswer">Your improved answer</label>
         <textarea id="improvedAnswer" data-i18n-placeholder="improvedPlaceholder" placeholder="Write a better answer..."></textarea>
         <button id="saveCorrection" type="button" data-i18n="saveCorrection">Save for review</button>

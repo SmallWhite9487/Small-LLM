@@ -4,6 +4,7 @@ Models/2-SFT_Checkpoint.pt
 Models/3-RLHF_Checkpoint.pt
 Models/3-RLHF_Reward_Model.pt
 TrainingData/Temp_Preferences.jsonl
+TrainingData/Reviewed_Preferences.jsonl
 TrainingData/raw_text/*
 !TrainingData/raw_text/.gitkeep
 TrainingData/temp_raw_text/*

@@ -105,14 +105,14 @@ def main():
     parser.add_argument("--clip-range", type=float, default=ppo_config["clip_range"])
     parser.add_argument("--gamma", type=float, default=ppo_config["gamma"])
     parser.add_argument("--gae-lambda", type=float, default=ppo_config["gae_lambda"])
+    parser.add_argument(
+        "--validate-only", action="store_true",
+        help="Check PPO settings against the base checkpoint without starting training.",
+    )
     args = parser.parse_args()
 
     if not args.checkpoint.is_file():
         raise FileNotFoundError(f"SFT checkpoint not found: {args.checkpoint}")
-    if not args.reward_model.is_file():
-        raise FileNotFoundError(
-            f"Reward model not found: {args.reward_model}. Train it first with train_reward_model.py."
-        )
     if args.epochs < 1 or args.rollouts_per_epoch < 1 or args.ppo_epochs < 1:
         parser.error("--epochs, --rollouts-per-epoch, and --ppo-epochs must be positive")
     if args.max_new_tokens < 1 or args.learning_rate <= 0:
@@ -120,11 +120,28 @@ def main():
     if args.kl_coefficient < 0 or not 0 < args.clip_range < 1:
         parser.error("--kl-coefficient must be non-negative; --clip-range must be in (0, 1)")
 
+    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    model_config = checkpoint["model_config"]
+    context_length = model_config["context_length"]
+    if context_length < 3:
+        parser.error(f"The checkpoint context length ({context_length}) must be at least 3 for PPO.")
+    if args.max_new_tokens > context_length - 2:
+        parser.error(
+            f"--max-new-tokens ({args.max_new_tokens}) must be at most {context_length - 2} "
+            f"for the checkpoint context length ({context_length}); room is needed for the prompt. "
+            "Choose a much smaller value to preserve more of the prompt."
+        )
+    if args.validate_only:
+        print(f"PPO settings valid: context length {context_length}, max new tokens {args.max_new_tokens}.")
+        return
+
+    if not args.reward_model.is_file():
+        raise FileNotFoundError(
+            f"Reward model not found: {args.reward_model}. Train it first with train_reward_model.py."
+        )
     preferences = load_preferences(args.data)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     auxiliary_device = torch.device("cpu")
-    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
-    model_config = checkpoint["model_config"]
     policy = GPTModel(**model_config).to(device)
     policy.load_state_dict(checkpoint["model_state_dict"])
     reference = GPTModel(**model_config).to(auxiliary_device)
@@ -152,7 +169,7 @@ def main():
         betas=tuple(ppo_config["betas"]),
         eps=ppo_config["epsilon"],
     )
-    max_new_tokens = min(args.max_new_tokens, model_config["context_length"] - 1)
+    max_new_tokens = args.max_new_tokens
     prompt_capacity = model_config["context_length"] - max_new_tokens
     prompt_ids = [
         encode_prompt(tokenizer, record["prompt"], prompt_capacity)

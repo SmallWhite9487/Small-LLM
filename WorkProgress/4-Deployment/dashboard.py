@@ -229,6 +229,8 @@ class WorkflowManager:
 
     def _commands_for_stage(self, stage):
         commands = []
+        if stage == "rlhf":
+            commands.append([sys.executable, "-u", str(STAGES[stage][-1]), "--validate-only"])
         for script in STAGES[stage]:
             command = [sys.executable, "-u", str(script)]
             if stage == "deployment":
@@ -299,7 +301,8 @@ class WorkflowManager:
                 script_label = (
                     script.relative_to(PROJECT_ROOT) if _is_within_root(script) else script.name
                 )
-                self._log(run_id, f"\n> {script_label}\n")
+                preflight = " --validate-only" if "--validate-only" in command else ""
+                self._log(run_id, f"\n> {script_label}{preflight}\n")
                 environment = os.environ.copy()
                 environment["PYTHONUNBUFFERED"] = "1"
                 environment["PYTHONUTF8"] = "1"

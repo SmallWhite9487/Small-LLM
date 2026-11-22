@@ -23,5 +23,6 @@ button.secondary{color:inherit;background:var(--panel);border:1px solid var(--li
 .choice-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.choice h4{margin-bottom:8px}.choice button{margin-top:12px}
 pre{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.6 system-ui,sans-serif;margin:0;min-height:30px}
 #correction label{margin-top:16px}#improvedAnswer{min-height:90px}#saveCorrection{margin-top:10px}
+#writeCorrection{margin-top:12px}#correction{margin-top:12px}#rejectedChoices{border:1px solid var(--line);border-radius:8px;margin:12px 0;padding:10px 12px}#rejectedChoices legend{font-size:12px;font-weight:600}#rejectedChoices label{display:inline-flex;align-items:center;gap:4px;margin:6px 16px 2px 0}
 .info dt{font-weight:650;font-size:12px;margin-top:14px}.info dd{font-size:12px;line-height:1.5;color:var(--muted);margin:4px 0 0;overflow-wrap:anywhere}
 @media(max-width:760px){body{padding:20px 14px}.layout{grid-template-columns:1fr}.panel{padding:18px}.choice-grid{grid-template-columns:1fr}}

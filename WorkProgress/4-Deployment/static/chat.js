@@ -11,7 +11,10 @@ const messages = {
     emptyMessage: "Enter a message first.", requestFailed: "Request failed",
     noDistinctResponses: "Could not generate a non-empty answer after four attempts. Try another question or improve the model.",
     oneAnswer: "Only one distinct model answer was available",
-    correctionHelp: "If this answer is not good enough, write a better answer. Your answer will be translated to English if needed and saved for review; nothing is merged automatically.",
+    writeCorrection: "Write my own answer", correctionTitle: "Write a better answer",
+    correctionHelp: "Write a better answer for comparison. Your answer will be translated to English if needed and saved for review; nothing is merged automatically.",
+    chooseRejected: "Which model answer is worse than yours?", rejectA: "Answer A", rejectB: "Answer B",
+    missingRejected: "Select the model answer that is worse than yours.",
     improvedAnswer: "Your improved answer", improvedPlaceholder: "Write a better answer...",
     saveCorrection: "Save for review", emptyCorrection: "Enter a better answer first.",
     info_author: "Author", info_model_name: "Model name", info_parameters: "Parameters",
@@ -31,7 +34,10 @@ const messages = {
     emptyMessage: "請先輸入訊息。", requestFailed: "請求失敗",
     noDistinctResponses: "嘗試四次後仍無法產生非空回答。請換個問題或改善模型。",
     oneAnswer: "模型只能產生一個不同的回答",
-    correctionHelp: "如果這個回答不夠好，你可以寫一個更好的回答。必要時會翻譯成英文後儲存以供審核，不會自動合併。",
+    writeCorrection: "自己寫回答", correctionTitle: "寫一個更好的回答",
+    correctionHelp: "請寫一個更好的回答以供比較。必要時會翻譯成英文後儲存以供審核，不會自動合併。",
+    chooseRejected: "哪個模型回答比你的回答差？", rejectA: "回答 A", rejectB: "回答 B",
+    missingRejected: "請選擇比你的回答差的模型回答。",
     improvedAnswer: "你改進後的回答", improvedPlaceholder: "寫一個更好的回答……",
     saveCorrection: "儲存以供審核", emptyCorrection: "請先輸入更好的回答。",
     info_author: "作者", info_model_name: "模型名稱", info_parameters: "參數量",
@@ -47,6 +53,7 @@ let theme = localStorage.getItem("small-llm-chat-theme") === "dark" ? "dark" : "
 let preferenceId = null;
 let cacheHit = null;
 let statusKey = "";
+let hasTwoCandidates = false;
 
 function tr(key) { return messages[language][key] || key; }
 
@@ -98,6 +105,8 @@ $("send").addEventListener("click", async () => {
   $("singleResponse").hidden = true;
   $("choices").hidden = true;
   $("correction").hidden = true;
+  $("improvedAnswer").value = "";
+  document.querySelectorAll('input[name="rejectedChoice"]').forEach((input) => { input.checked = false; });
   preferenceId = null;
   cacheHit = null;
   $("cacheStatus").textContent = "";
@@ -108,7 +117,12 @@ $("send").addEventListener("click", async () => {
     $("cacheStatus").textContent = tr(cacheHit ? "cacheHit" : "cacheMiss");
     if (result.preference_id) {
       preferenceId = result.preference_id;
+      hasTwoCandidates = !result.needs_correction;
       if (result.needs_correction) {
+        $("correctionTitle").dataset.i18n = "oneAnswer";
+        $("correctionTitle").textContent = tr("oneAnswer");
+        $("rejectedChoices").hidden = true;
+        $("originalAnswer").hidden = false;
         $("originalAnswer").textContent = result.responses[0];
         $("improvedAnswer").value = "";
         $("saveCorrection").disabled = false;
@@ -117,6 +131,7 @@ $("send").addEventListener("click", async () => {
         $("responseA").textContent = result.responses[0];
         $("responseB").textContent = result.responses[1];
         document.querySelectorAll("[data-choice]").forEach((button) => { button.disabled = false; });
+        $("writeCorrection").disabled = false;
         $("choices").hidden = false;
       }
     } else {
@@ -142,6 +157,8 @@ document.querySelectorAll("[data-choice]").forEach((button) => {
   button.addEventListener("click", async () => {
     if (!preferenceId) return;
     document.querySelectorAll("[data-choice]").forEach((item) => { item.disabled = true; });
+    $("writeCorrection").disabled = true;
+    $("saveCorrection").disabled = true;
     $("send").disabled = true;
     $("trainingMode").disabled = true;
     showStatus("saving");
@@ -154,6 +171,8 @@ document.querySelectorAll("[data-choice]").forEach((button) => {
       $("status").textContent = error.message;
       $("status").classList.add("error");
       document.querySelectorAll("[data-choice]").forEach((item) => { item.disabled = false; });
+      $("writeCorrection").disabled = false;
+      $("saveCorrection").disabled = false;
     } finally {
       $("send").disabled = false;
       $("trainingMode").disabled = false;
@@ -161,16 +180,33 @@ document.querySelectorAll("[data-choice]").forEach((button) => {
   });
 });
 
+$("writeCorrection").addEventListener("click", () => {
+  if (!preferenceId) return;
+  $("correctionTitle").dataset.i18n = "correctionTitle";
+  $("correctionTitle").textContent = tr("correctionTitle");
+  $("originalAnswer").hidden = true;
+  $("rejectedChoices").hidden = false;
+  $("saveCorrection").disabled = false;
+  $("correction").hidden = false;
+  $("improvedAnswer").focus();
+});
+
 $("saveCorrection").addEventListener("click", async () => {
   const answer = $("improvedAnswer").value.trim();
   if (!answer) { showStatus("emptyCorrection", true); return; }
   if (!preferenceId) return;
+  const rejected = document.querySelector('input[name="rejectedChoice"]:checked');
+  if (hasTwoCandidates && !rejected) { showStatus("missingRejected", true); return; }
   $("send").disabled = true;
   $("trainingMode").disabled = true;
   $("saveCorrection").disabled = true;
+  $("writeCorrection").disabled = true;
+  document.querySelectorAll("[data-choice]").forEach((item) => { item.disabled = true; });
   showStatus("saving");
   try {
-    await post("/api/preferences", {id: preferenceId, choice: "correction", answer});
+    const data = {id: preferenceId, choice: "correction", answer};
+    if (hasTwoCandidates) data.rejected_choice = rejected.value;
+    await post("/api/preferences", data);
     preferenceId = null;
     showStatus("saved");
   } catch (error) {
@@ -178,6 +214,8 @@ $("saveCorrection").addEventListener("click", async () => {
     $("status").textContent = error.message;
     $("status").classList.add("error");
     $("saveCorrection").disabled = false;
+    $("writeCorrection").disabled = false;
+    document.querySelectorAll("[data-choice]").forEach((item) => { item.disabled = false; });
   } finally {
     $("send").disabled = false;
     $("trainingMode").disabled = false;

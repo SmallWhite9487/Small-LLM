@@ -421,6 +421,9 @@ def create_app(
 
         correction = None
         if data["choice"] == "correction":
+            rejected_choice = data.get("rejected_choice")
+            if rejected_choice is not None and rejected_choice not in ("A", "B"):
+                return jsonify(error="Select model answer A or B to compare."), 400
             correction = data.get("answer")
             if not isinstance(correction, str) or not correction.strip():
                 return jsonify(error="Enter a non-empty improved answer."), 400
@@ -435,12 +438,21 @@ def create_app(
 
         def save_choice(record):
             if data["choice"] == "correction":
-                if record.get("status") != "awaiting_correction":
+                status = record.get("status")
+                if status == "awaiting_selection":
+                    if rejected_choice not in ("A", "B"):
+                        raise ValueError("Select model answer A or B to compare.")
+                    rejected = record[f"candidate_{rejected_choice.lower()}"]
+                elif status == "awaiting_correction":
+                    if rejected_choice not in (None, "A"):
+                        raise ValueError("Only model answer A is available.")
+                    rejected = record["candidate_a"]
+                else:
                     raise ValueError("This preference is not awaiting a correction.")
-                if english_correction == record["candidate_a"]:
+                if english_correction == rejected:
                     raise ValueError("The improved answer must differ from the model's answer.")
                 record.update(status="selected", chosen=english_correction,
-                              rejected=record["candidate_a"], chosen_display=correction,
+                              rejected=rejected, chosen_display=correction,
                               source="human_correction")
                 return
             if record.get("status") != "awaiting_selection":
