@@ -1,17 +1,16 @@
 # Local model artifacts and training data
-Models/1-GPT_Checkpoint.pt
-Models/2-SFT_Checkpoint.pt
-Models/3-RLHF_Checkpoint.pt
-Models/3-RLHF_Reward_Model.pt
+Models/*
+!Models/.gitkeep
 TrainingData/Temp_Preferences.jsonl
-TrainingData/Reviewed_Preferences.jsonl
 TrainingData/raw_text/*
 !TrainingData/raw_text/.gitkeep
 TrainingData/temp_raw_text/*
+TrainingData/test_clean_raw_text.py
 !TrainingData/temp_raw_text/.gitkeep
 WorkProgress/4-Deployment/dashboard.sqlite3*
 WorkProgress/4-Deployment/Logs/
 WorkProgress/4-Deployment/test_dashboard.py
+WorkProgress/4-Deployment/test_deployment_chat.py
 WorkProgress/3-RLHF/test_rlhf.py
 
 # Local Python environments and generated caches

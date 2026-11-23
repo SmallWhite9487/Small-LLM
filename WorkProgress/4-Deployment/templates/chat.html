@@ -20,7 +20,12 @@
   </header>
   <main class="layout">
     <section class="chat panel">
-      <h2 data-i18n="chatTitle">Chat</h2>
+      <div class="chat-heading">
+        <h2 data-i18n="chatTitle">Chat</h2>
+        <button id="clearChat" class="secondary" type="button" data-i18n="clearChat">Clear chat</button>
+      </div>
+      <div id="chatHistory" class="chat-history" role="log" aria-live="polite" aria-label="Conversation"></div>
+      <p id="emptyChat" class="empty-chat" data-i18n="emptyChat">Your conversation will appear here.</p>
       <label for="message" data-i18n="messageLabel">Your message</label>
       <textarea id="message" data-i18n-placeholder="placeholder" placeholder="Ask something..."></textarea>
       <label class="training-toggle"><input type="checkbox" id="trainingMode"><span data-i18n="trainingMode">Training mode: compare two answers</span></label>
@@ -28,7 +33,6 @@
       <button id="send" type="button" data-i18n="send">Send</button>
       <p id="cacheStatus" class="cache-status" role="status"></p>
       <p id="status" class="status" role="status"></p>
-      <div id="singleResponse" class="response" hidden><h3 data-i18n="response">Response</h3><pre id="response"></pre></div>
       <div id="choices" class="choices" hidden>
         <h3 data-i18n="choose">Choose the better response</h3>
         <div class="choice-grid">

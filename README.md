@@ -67,6 +67,14 @@ python "WorkProgress/0-Web Crawler/wikisource_crawler.py"
 The crawler stages downloaded text under `TrainingData/temp_raw_text/`. After stopping the crawler, you can choose to filter staged files; accepted files are saved under `TrainingData/raw_text/`. If filtering is skipped, move the staged files into `TrainingData/raw_text/` before pretraining.
 Adjust crawl pacing, retries, and download limits on the crawler page; credentials for optional Gemini filtering remain in `.env`.
 
+Before pretraining, preview exact duplicates and potentially short texts (including nested `.txt` files):
+
+```powershell
+python "TrainingData\clean_raw_text.py"
+```
+
+Duplicates are identified by SHA-256 of the file bytes. Files with fewer than 200 non-whitespace Unicode characters are flagged for manual review; this is only a length heuristic, not a quality judgment. Change the threshold with `--min-characters 500`. To delete extra exact duplicates while keeping the first sorted path, back up your data and run `python "TrainingData\clean_raw_text.py" --delete-duplicates`. Short files are never deleted just for being short, although duplicate copies of them are removed. The tool skips symbolic-link files, reports decoding or read errors, and does not delete anything if scanning fails.
+
 ## 2. Pretrain the GPT model
 
 Add UTF-8 `.txt` files under `TrainingData/raw_text/`, then run:
@@ -117,6 +125,10 @@ PPO's `max_new_tokens` must be at most the SFT checkpoint's context length minus
 The deployment stage page starts the chat app at the configured local port (default `http://127.0.0.1:5002`), using the configured checkpoint and generation settings. It opens a browser tab when the server is ready; if popups are blocked, use the deployment URL on the page. The chat app prefers the RLHF checkpoint and falls back to SFT when the default RLHF checkpoint is unavailable.
 
 The chat page supports English, Traditional Chinese, and a dark theme. Its cache indicator reports whether the input-language translation was reused from the current process's bounded, in-memory cache; it is not a model KV-cache or generated-response cache. Language detection and translation may use external services.
+
+Conversations are stored in the current browser's local storage and survive reloads. **Clear chat** asks for confirmation and removes this browser's chat history, not saved training preferences or the server's translation cache. Ordinary chat sends recent English prompt/response pairs back to the model, retaining only complete recent turns that fit the checkpoint's context window; long conversations are therefore truncated, and small models may not reliably follow context. Training-mode comparisons remain independent and are not included in this context.
+
+Other local applications can call `GET http://127.0.0.1:5002/api/chat?message=Hello` (URL-encode the message) or send `POST /api/chat` with JSON `{"message":"Hello"}`. Responses are JSON, for example `{"response":"Hello!","language":"en","translation_cache_hit":false,"context":{"prompt":"Hello","response":"Hello!"}}`. For conversational POST requests, include an optional `history` array containing up to 20 previous English `context` pairs in chronological order. Requests are stateless: the caller keeps its own history. Empty messages, messages over 4000 characters, and invalid history return HTTP 400. The endpoint does not enable cross-origin browser access or authenticate callers. GET query strings may appear in browser history, proxies, or server logs; use POST for private prompts. Translation may send text to external services. The built-in server binds to localhost; do not expose it publicly without authentication, HTTPS, and appropriate access controls.
 
 Chat training mode is opt-in. Each submitted message is saved to `TrainingData/Temp_Preferences.jsonl` before generation, and two answers are presented for comparison. Empty or duplicate responses are retried up to four total generations, using a higher sampling temperature for the final two; this can take longer and does not guarantee better answers. You may write your own better answer instead of choosing A or B; select the model answer it should be compared against. If only one answer is available, you can also write a better answer to compare with it. Corrections are translated to English when necessary. Records marked `selected` contain the English `prompt`, `chosen`, and `rejected` values used by the model, plus the original message and displayed answers. Pending or failed records are not valid training pairs. Review the selected records and manually copy only approved `prompt`/`chosen`/`rejected` JSONL records to `TrainingData/RLHF_Preferences.jsonl`; nothing is merged automatically. Both files can contain private text and are ignored by Git.
 

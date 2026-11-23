@@ -1,6 +1,9 @@
 const messages = {
   en: {
     subtitle: "Local GPT chat assistant", chatTitle: "Chat", messageLabel: "Your message",
+    clearChat: "Clear chat", clearConfirm: "Clear all chat messages in this browser? Saved training preferences will not be deleted.",
+    emptyChat: "Your conversation will appear here.", userRole: "You", assistantRole: "Assistant",
+    storageError: "Chat history could not be saved in this browser.", storageReadError: "Chat history could not be loaded in this browser.",
     placeholder: "Ask something...", trainingMode: "Training mode: compare two answers",
     trainingNotice: "When enabled, each submitted message and its answers are saved locally for review. Selected pairs are not added to training automatically. Translation may use external services; avoid sensitive information.",
     send: "Send", response: "Response", choose: "Choose the better response",
@@ -24,6 +27,9 @@ const messages = {
   },
   "zh-TW": {
     subtitle: "本機 GPT 聊天助理", chatTitle: "聊天", messageLabel: "你的訊息",
+    clearChat: "清除聊天", clearConfirm: "要清除這個瀏覽器中的所有聊天訊息嗎？已儲存的訓練偏好不會被刪除。",
+    emptyChat: "對話將顯示在這裡。", userRole: "你", assistantRole: "助理",
+    storageError: "無法在此瀏覽器儲存聊天記錄。", storageReadError: "無法在此瀏覽器讀取聊天記錄。",
     placeholder: "輸入問題……", trainingMode: "訓練模式：比較兩個回答",
     trainingNotice: "啟用後，每次送出的訊息及回答都會儲存在本機以供審核。所選配對不會自動加入訓練資料。翻譯可能使用外部服務，請勿輸入敏感資訊。",
     send: "送出", response: "回答", choose: "選擇較好的回答",
@@ -54,6 +60,8 @@ let preferenceId = null;
 let cacheHit = null;
 let statusKey = "";
 let hasTwoCandidates = false;
+const historyKey = "small-llm-chat-history";
+let history = [];
 
 function tr(key) { return messages[language][key] || key; }
 
@@ -67,6 +75,36 @@ function renderSettings() {
   $("themeToggle").setAttribute("aria-pressed", String(theme === "dark"));
   $("cacheStatus").textContent = cacheHit === null ? "" : tr(cacheHit ? "cacheHit" : "cacheMiss");
   if (statusKey) $("status").textContent = tr(statusKey);
+  renderHistory();
+}
+
+function renderHistory() {
+  const container = $("chatHistory");
+  container.replaceChildren();
+  for (const turn of history) {
+    for (const [role, text] of [["user", turn.message], ["assistant", turn.response]]) {
+      const bubble = document.createElement("article");
+      bubble.className = `chat-message ${role}`;
+      const title = document.createElement("strong");
+      title.textContent = tr(role === "user" ? "userRole" : "assistantRole");
+      const content = document.createElement("pre");
+      content.textContent = text;
+      bubble.append(title, content);
+      container.append(bubble);
+    }
+  }
+  $("emptyChat").hidden = history.length > 0;
+  container.scrollTop = container.scrollHeight;
+}
+
+function saveHistory() {
+  try {
+    localStorage.setItem(historyKey, JSON.stringify(history));
+    return true;
+  } catch (error) {
+    showStatus("storageError", true);
+    return false;
+  }
 }
 
 function showStatus(key, error = false) {
@@ -97,12 +135,33 @@ $("themeToggle").addEventListener("click", () => {
   renderSettings();
 });
 
+$("clearChat").addEventListener("click", () => {
+  if (!confirm(tr("clearConfirm"))) return;
+  try {
+    localStorage.removeItem(historyKey);
+  } catch (error) {
+    showStatus("storageError", true);
+    return;
+  }
+  history = [];
+  preferenceId = null;
+  cacheHit = null;
+  $("message").value = "";
+  $("cacheStatus").textContent = "";
+  $("choices").hidden = true;
+  $("correction").hidden = true;
+  $("improvedAnswer").value = "";
+  document.querySelectorAll('input[name="rejectedChoice"]').forEach((input) => { input.checked = false; });
+  showStatus("");
+  renderHistory();
+});
+
 $("send").addEventListener("click", async () => {
   const message = $("message").value.trim();
   if (!message) { showStatus("emptyMessage", true); return; }
   $("send").disabled = true;
+  $("clearChat").disabled = true;
   $("trainingMode").disabled = true;
-  $("singleResponse").hidden = true;
   $("choices").hidden = true;
   $("correction").hidden = true;
   $("improvedAnswer").value = "";
@@ -112,7 +171,11 @@ $("send").addEventListener("click", async () => {
   $("cacheStatus").textContent = "";
   showStatus("generating");
   try {
-    const result = await post("/api/chat", {message, training: $("trainingMode").checked});
+    const training = $("trainingMode").checked;
+    const context = history.filter((turn) => turn.context && turn.context.prompt.trim() &&
+      turn.context.response.trim() && turn.context.prompt.length <= 4000 &&
+      turn.context.response.length <= 4000).slice(-20).map((turn) => turn.context);
+    const result = await post("/api/chat", {message, training, history: training ? [] : context});
     cacheHit = result.translation_cache_hit;
     $("cacheStatus").textContent = tr(cacheHit ? "cacheHit" : "cacheMiss");
     if (result.preference_id) {
@@ -134,11 +197,14 @@ $("send").addEventListener("click", async () => {
         $("writeCorrection").disabled = false;
         $("choices").hidden = false;
       }
-    } else {
-      $("response").textContent = result.response;
-      $("singleResponse").hidden = false;
     }
-    showStatus("");
+    const displayedResponse = result.preference_id
+      ? result.responses.map((response, index) => `${String.fromCharCode(65 + index)}: ${response}`).join("\n\n")
+      : result.response;
+    history.push({message, response: displayedResponse, context: result.context && result.context.response ? result.context : null});
+    $("message").value = "";
+    renderHistory();
+    if (saveHistory()) showStatus("");
   } catch (error) {
     if (error.code === "no_distinct_responses") {
       showStatus("noDistinctResponses", true);
@@ -149,6 +215,7 @@ $("send").addEventListener("click", async () => {
     }
   } finally {
     $("send").disabled = false;
+    $("clearChat").disabled = false;
     $("trainingMode").disabled = false;
   }
 });
@@ -160,6 +227,7 @@ document.querySelectorAll("[data-choice]").forEach((button) => {
     $("writeCorrection").disabled = true;
     $("saveCorrection").disabled = true;
     $("send").disabled = true;
+    $("clearChat").disabled = true;
     $("trainingMode").disabled = true;
     showStatus("saving");
     try {
@@ -175,6 +243,7 @@ document.querySelectorAll("[data-choice]").forEach((button) => {
       $("saveCorrection").disabled = false;
     } finally {
       $("send").disabled = false;
+      $("clearChat").disabled = false;
       $("trainingMode").disabled = false;
     }
   });
@@ -198,6 +267,7 @@ $("saveCorrection").addEventListener("click", async () => {
   const rejected = document.querySelector('input[name="rejectedChoice"]:checked');
   if (hasTwoCandidates && !rejected) { showStatus("missingRejected", true); return; }
   $("send").disabled = true;
+  $("clearChat").disabled = true;
   $("trainingMode").disabled = true;
   $("saveCorrection").disabled = true;
   $("writeCorrection").disabled = true;
@@ -218,8 +288,21 @@ $("saveCorrection").addEventListener("click", async () => {
     document.querySelectorAll("[data-choice]").forEach((item) => { item.disabled = false; });
   } finally {
     $("send").disabled = false;
+    $("clearChat").disabled = false;
     $("trainingMode").disabled = false;
   }
 });
 
+try {
+  const saved = JSON.parse(localStorage.getItem(historyKey) || "[]");
+  if (!Array.isArray(saved) || saved.some((turn) =>
+    !turn || typeof turn.message !== "string" || typeof turn.response !== "string" ||
+    (turn.context !== null && turn.context !== undefined &&
+      (!turn.context || typeof turn.context.prompt !== "string" || typeof turn.context.response !== "string")))) {
+    throw new Error("Invalid chat history");
+  }
+  history = saved;
+} catch (error) {
+  showStatus("storageReadError", true);
+}
 renderSettings();

@@ -11,6 +11,10 @@ h1,h2,h3,h4,p{margin:0}h1{font-size:23px}h2{font-size:18px;margin-bottom:18px}h3
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:24px}
 label{display:block;font-size:13px;font-weight:600;margin-bottom:8px}
 textarea,button{font:inherit}textarea{width:100%;min-height:145px;border:1px solid var(--line);background:var(--input);color:inherit;border-radius:8px;padding:12px;resize:vertical}
+.chat-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.chat-heading h2{margin:0}
+.chat-history{display:flex;flex-direction:column;gap:12px;max-height:480px;overflow-y:auto;scrollbar-gutter:stable}.chat-history:empty{display:none}
+.chat-message{max-width:90%;padding:12px 15px;border:1px solid var(--line);border-radius:14px;background:var(--soft)}.chat-message.user{align-self:flex-end;background:var(--input)}.chat-message.assistant{align-self:flex-start}.chat-message strong{display:block;color:var(--muted);font-size:12px;margin-bottom:6px}.chat-message pre{min-height:0}
+.empty-chat{color:var(--muted);font-size:13px;padding:20px 0}.chat-history:not(:empty){margin-bottom:20px}
 button{border:0;border-radius:8px;background:var(--accent);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;cursor:pointer}
 :root[data-theme="dark"] button:not(.secondary){color:#10182b}
 button:disabled{opacity:.5;cursor:not-allowed}

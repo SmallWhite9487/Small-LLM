@@ -314,13 +314,26 @@ def create_app(
 
     @app.before_request
     def check_training_origin():
-        if request.method == "POST" and request.path in {"/api/chat", "/api/preferences"}:
+        if request.path in {"/api/chat", "/api/preferences"}:
             origin = request.headers.get("Origin")
-            if origin and urlsplit(origin).netloc.lower() != request.host.lower():
+            if ((origin and urlsplit(origin).netloc.lower() != request.host.lower())
+                    or request.headers.get("Sec-Fetch-Site") == "cross-site"):
                 return jsonify(error="Cross-origin requests are not allowed."), 403
 
-    def generate_response(english_message, temperature=0.6):
+    @app.after_request
+    def prevent_chat_caching(response):
+        if request.path == "/api/chat":
+            response.headers["Cache-Control"] = "no-store"
+        return response
+
+    def generate_response(english_message, temperature=0.6, history=None):
         prompt = format_prompt(english_message, "")
+        if history:
+            for turn in reversed(history):
+                previous = format_prompt(turn["prompt"], "") + turn["response"] + "\n"
+                if len(tokenizer.encode(previous + prompt)) > model.context_length:
+                    break
+                prompt = previous + prompt
         input_ids = torch.tensor([tokenizer.encode(prompt)], device=device)
         next_instruction_tokens = tokenizer.encode("### Instruction:")
 
@@ -347,11 +360,11 @@ def create_app(
             generated_tokens.pop()
         return tokenizer.decode(generated_tokens).split("### Instruction:", 1)[0].strip()
 
-    @app.post("/api/chat")
+    @app.route("/api/chat", methods=["GET", "POST"])
     def chat():
         record_id = None
         try:
-            data = request.get_json(silent=True) or {}
+            data = {"message": request.args.get("message", "")} if request.method == "GET" else request.get_json(silent=True)
             if not isinstance(data, dict):
                 raise ValueError("Request must be a JSON object.")
             message = data.get("message", "")
@@ -363,13 +376,25 @@ def create_app(
             training = data.get("training", False)
             if not isinstance(training, bool):
                 raise ValueError("Training mode must be true or false.")
+            history = data.get("history", [])
+            if (not isinstance(history, list) or len(history) > 20
+                    or any(not isinstance(turn, dict)
+                           or not isinstance(turn.get("prompt"), str)
+                           or not isinstance(turn.get("response"), str)
+                           or not turn["prompt"].strip() or not turn["response"].strip()
+                           or len(turn["prompt"]) > 4000 or len(turn["response"]) > 4000
+                           for turn in history)):
+                raise ValueError("History must contain at most 20 non-empty prompt/response pairs.")
+            if len(message) > 4000:
+                raise ValueError("Message must not exceed 4000 characters.")
             if training:
                 record_id = preference_store.create(message)
             english_message, user_language, cache_hit = translation_cache.translate(message, translation_service)
             if not training:
-                english_response = generate_response(english_message)
+                english_response = generate_response(english_message, history=history)
                 response = translation_service.translate_from_english(english_response, user_language)
-                return jsonify(response=response, language=user_language, translation_cache_hit=cache_hit)
+                return jsonify(response=response, language=user_language, translation_cache_hit=cache_hit,
+                               context={"prompt": english_message, "response": english_response})
 
             candidates = []
             responses = []
