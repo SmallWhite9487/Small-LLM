@@ -1,0 +1,26 @@
+{
+  "crawler": {
+    "request_delay_seconds": 3.0,
+    "max_chapters_per_work": 200,
+    "max_download_bytes": 2000000,
+    "wikisource_timeout_seconds": 30.0,
+    "wikisource_retries": 1,
+    "wikisource_retry_delay_seconds": 10.0,
+    "gutendex_retries": 3,
+    "gutendex_download_timeout_seconds": 5.0,
+    "gutendex_download_retry_delay_seconds": 5.0,
+    "gutendex_api_timeout_seconds": 15.0,
+    "gutendex_api_retry_delay_seconds": 3.0,
+    "gutendex_random_max_page": 100,
+    "rate_limit_cooldown_seconds": 900.0,
+    "gutendex_failure_cooldown_seconds": 120.0
+  },
+  "deployment": {
+    "checkpoint_path": "Models/v1_5/256M/2-SFT_v1_5_best.pt",
+    "max_new_tokens": 256,
+    "port": 5002,
+    "sentence_stop_after": 0,
+    "repetition_penalty": 1.2,
+    "allow_training_mode": false
+  }
+}

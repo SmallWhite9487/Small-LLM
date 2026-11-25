@@ -19,8 +19,10 @@ from flask import Flask, jsonify, render_template, request
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress"))
+from configuration import CONFIG_DIR, ConfigStore
+
 DASHBOARD_DIR = Path(__file__).resolve().parent
-CONFIG_PATH = PROJECT_ROOT / "TrainingData" / "Config.json"
 LEGACY_DATABASE_PATH = DASHBOARD_DIR / "dashboard.sqlite3"
 DATABASE_PATH = DASHBOARD_DIR / "Logs" / "dashboard.sqlite3"
 DASHBOARD_PORT = 5012
@@ -28,7 +30,9 @@ DASHBOARD_PORT = 5012
 STAGES = {
     "crawler": [PROJECT_ROOT / "WorkProgress" / "0-Web Crawler" / "wikisource_crawler.py"],
     "pretraining": [PROJECT_ROOT / "WorkProgress" / "1-Training" / "main.py"],
+    "pretraining_v1_5": [PROJECT_ROOT / "WorkProgress" / "1-Training" / "train_v1_5.py"],
     "sft": [PROJECT_ROOT / "WorkProgress" / "2-SFT" / "train_sft.py"],
+    "sft_v1_5": [PROJECT_ROOT / "WorkProgress" / "2-SFT" / "train_sft_v1_5.py"],
     "rlhf": [
         PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "collect_preferences.py",
         PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "train_reward_model.py",
@@ -39,7 +43,9 @@ STAGES = {
 STAGE_CONFIG_KEYS = {
     "crawler": "crawler",
     "pretraining": "pretraining",
+    "pretraining_v1_5": "pretraining_v1_5",
     "sft": "sft",
+    "sft_v1_5": "sft_v1_5",
     "rlhf": "rlhf",
     "deployment": "deployment",
 }
@@ -59,6 +65,11 @@ def validate_config(candidate, reference):
 
     positive_values = {
         "batch_size",
+        "gradient_accumulation_steps",
+        "eval_batches",
+        "checkpoint_interval_steps",
+        "logging_interval_steps",
+        "warmup_steps",
         "context_length",
         "stride",
         "embedding_dim",
@@ -130,6 +141,12 @@ def validate_config(candidate, reference):
                 raise ValueError("num_workers cannot be negative.")
             if key == "dropout" and not 0 <= value < 1:
                 raise ValueError("dropout must be in the range [0, 1).")
+            if key == "min_lr_ratio" and not 0 <= value < 1:
+                raise ValueError("min_lr_ratio must be in the range [0, 1).")
+            if key == "warmup_ratio" and not 0 < value < 1:
+                raise ValueError("warmup_ratio must be in the range (0, 1).")
+            if key == "repetition_penalty" and value < 1:
+                raise ValueError("repetition_penalty must be at least 1.")
             if key in {"clip_range"} and not 0 < value < 1:
                 raise ValueError(f"{key} must be in the range (0, 1).")
             if key in {"gamma", "gae_lambda"} and not 0 <= value <= 1:
@@ -155,11 +172,15 @@ def validate_config(candidate, reference):
             path = Path(value)
             if not _is_within_root(path if path.is_absolute() else PROJECT_ROOT / path):
                 raise ValueError(f"{key} must resolve to a path inside the project directory.")
+        if key == "loss_weighting" and value not in {"tokens", "examples"}:
+            raise ValueError("loss_weighting must be 'tokens' or 'examples'.")
 
     for section, section_config in reference.items():
         validate_value(candidate[section], section_config, section)
     if candidate["pretraining"]["embedding_dim"] % candidate["pretraining"]["num_heads"]:
         raise ValueError("pretraining embedding_dim must be divisible by num_heads.")
+    if candidate["pretraining_v1_5"]["embedding_dim"] % candidate["pretraining_v1_5"]["num_heads"]:
+        raise ValueError("pretraining_v1_5 embedding_dim must be divisible by num_heads.")
     return candidate
 
 
@@ -216,9 +237,9 @@ def _utc_now():
 
 
 class WorkflowManager:
-    def __init__(self, database_path, config_path=CONFIG_PATH, legacy_database_path=None):
+    def __init__(self, database_path, config_path=CONFIG_DIR, legacy_database_path=None):
         self.database_path = database_path
-        self.config_path = Path(config_path)
+        self.config_store = ConfigStore(config_path)
         self.lock = threading.RLock()
         self.active_run_id = None
         self.process = None
@@ -227,14 +248,30 @@ class WorkflowManager:
         self.deployment_url = None
         _initialize_database(database_path, legacy_database_path)
 
-    def _commands_for_stage(self, stage):
+    def _commands_for_stage(self, stage, resume=False):
         commands = []
         if stage == "rlhf":
             commands.append([sys.executable, "-u", str(STAGES[stage][-1]), "--validate-only"])
         for script in STAGES[stage]:
             command = [sys.executable, "-u", str(script)]
+            if stage == "pretraining_v1_5" and resume:
+                config = self.config_store.read()[stage]
+                checkpoint = Path(config["checkpoint_path"])
+                if not checkpoint.is_absolute():
+                    checkpoint = PROJECT_ROOT / checkpoint
+                if not checkpoint.is_file():
+                    raise FileNotFoundError(f"Latest checkpoint not found: {checkpoint}")
+                command.extend(["--resume", str(checkpoint)])
+            if stage == "sft_v1_5" and resume:
+                config = self.config_store.read()[stage]
+                checkpoint = Path(config.get("latest_checkpoint_path", config["output_path"]))
+                if not checkpoint.is_absolute():
+                    checkpoint = PROJECT_ROOT / checkpoint
+                if not checkpoint.is_file():
+                    raise FileNotFoundError(f"Latest checkpoint not found: {checkpoint}")
+                command.append("--resume")
             if stage == "deployment":
-                config = json.loads(self.config_path.read_text(encoding="utf-8"))["deployment"]
+                config = self.config_store.read()["deployment"]
                 command.extend(
                     [
                         "--port",
@@ -261,10 +298,12 @@ class WorkflowManager:
                 (run_id, sequence, _utc_now(), text),
             )
 
-    def start(self, stage):
+    def start(self, stage, resume=False):
         if stage not in STAGES:
             raise ValueError("Unknown workflow stage.")
-        commands = self._commands_for_stage(stage)
+        if not isinstance(resume, bool) or (resume and stage not in {"pretraining_v1_5", "sft_v1_5"}):
+            raise ValueError("Resume is only supported for v1.5 pretraining and SFT.")
+        commands = self._commands_for_stage(stage, resume)
         for command in commands:
             script = Path(command[2])
             if not script.is_file():
@@ -495,12 +534,12 @@ def read_gpu_metrics():
     return _parse_gpu_output(result.stdout)
 
 
-def create_app(database_path=DATABASE_PATH, config_path=CONFIG_PATH):
+def create_app(database_path=DATABASE_PATH, config_path=CONFIG_DIR):
     app = Flask(__name__)
     legacy_path = LEGACY_DATABASE_PATH if Path(database_path) == DATABASE_PATH else None
     manager = WorkflowManager(Path(database_path), Path(config_path), legacy_path)
     app.config["workflow_manager"] = manager
-    app.config["training_config_path"] = Path(config_path)
+    app.config["config_store"] = manager.config_store
 
     @app.before_request
     def require_local_client():
@@ -529,24 +568,19 @@ def create_app(database_path=DATABASE_PATH, config_path=CONFIG_PATH):
 
     @app.get("/api/config")
     def get_config():
-        path = app.config["training_config_path"]
-        return jsonify(config=json.loads(path.read_text(encoding="utf-8")))
+        with manager.lock:
+            return jsonify(config=manager.config_store.read())
 
     @app.put("/api/config")
     def save_config():
-        if manager.status()["active_run"] is not None:
-            return jsonify(error="Stop the active workflow before changing parameters."), 409
-        path = app.config["training_config_path"]
         try:
-            candidate = request.get_json()
-            reference = json.loads(path.read_text(encoding="utf-8"))
-            validate_config(candidate, reference)
-            temporary_path = path.with_suffix(path.suffix + ".tmp")
-            temporary_path.write_text(
-                json.dumps(candidate, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
-            os.replace(temporary_path, path)
+            with manager.lock:
+                if manager.status()["active_run"] is not None:
+                    return jsonify(error="Stop the active workflow before changing parameters."), 409
+                candidate = request.get_json()
+                reference = manager.config_store.read()
+                validate_config(candidate, reference)
+                manager.config_store.write(candidate)
         except (OSError, json.JSONDecodeError, TypeError, ValueError) as error:
             return jsonify(error=str(error)), 400
         return jsonify(saved=True)
@@ -556,29 +590,24 @@ def create_app(database_path=DATABASE_PATH, config_path=CONFIG_PATH):
         section = STAGE_CONFIG_KEYS.get(stage)
         if section is None:
             return jsonify(error="Unknown workflow stage."), 404
-        path = app.config["training_config_path"]
-        config = json.loads(path.read_text(encoding="utf-8"))
-        return jsonify(config=config[section])
+        with manager.lock:
+            config = manager.config_store.read()
+            return jsonify(config=config[section])
 
     @app.put("/api/stages/<stage>/config")
     def save_stage_config(stage):
         section = STAGE_CONFIG_KEYS.get(stage)
         if section is None:
             return jsonify(error="Unknown workflow stage."), 404
-        if manager.status()["active_run"] is not None:
-            return jsonify(error="Stop the active workflow before changing parameters."), 409
-        path = app.config["training_config_path"]
         try:
-            candidate = json.loads(path.read_text(encoding="utf-8"))
-            candidate[section] = request.get_json()
-            reference = json.loads(path.read_text(encoding="utf-8"))
-            validate_config(candidate, reference)
-            temporary_path = path.with_suffix(path.suffix + ".tmp")
-            temporary_path.write_text(
-                json.dumps(candidate, ensure_ascii=False, indent=2) + "\n",
-                encoding="utf-8",
-            )
-            os.replace(temporary_path, path)
+            with manager.lock:
+                if manager.status()["active_run"] is not None:
+                    return jsonify(error="Stop the active workflow before changing parameters."), 409
+                reference = manager.config_store.read()
+                candidate = dict(reference)
+                candidate[section] = request.get_json()
+                validate_config(candidate, reference)
+                manager.config_store.write(candidate)
         except (OSError, json.JSONDecodeError, TypeError, ValueError) as error:
             return jsonify(error=str(error)), 400
         return jsonify(saved=True)
@@ -615,7 +644,7 @@ def create_app(database_path=DATABASE_PATH, config_path=CONFIG_PATH):
     def start_run():
         data = request.get_json(silent=True) or {}
         try:
-            run_id = manager.start(data.get("stage"))
+            run_id = manager.start(data.get("stage"), data.get("resume", False))
         except (ValueError, FileNotFoundError, RuntimeError) as error:
             return jsonify(error=str(error)), 400
         return jsonify(run_id=run_id), 202

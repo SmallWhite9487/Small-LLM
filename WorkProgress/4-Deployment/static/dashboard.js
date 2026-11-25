@@ -13,15 +13,22 @@ const translations = {
     gpuUnavailable: "NVIDIA GPU telemetry unavailable", activeJob: "ACTIVE JOB", idle: "Idle",
     noWorkflowRunning: "No workflow running", pipeline: "PIPELINE", chooseStage: "Choose a stage",
     stagePageNote: "Open a stage to edit its settings and run it", configureStage: "Configure stage →",
+    configVersions: "v1.0 / v1.5 configurations", configurationVersion: "Configuration",
+    legacyConfiguration: "v1.0 (legacy)", v15Configuration: "v1.5",
+    configurationSource: "Separate files in Configs/",
+    discardConfigurationChanges: "Discard unsaved settings and switch configuration?",
     crawlerTitle: "Web crawler", crawlerCopy: "Collect and prepare public-domain text.",
     pretrainingTitle: "GPT pretraining", pretrainingCopy: "Train the base model on the text corpus.",
+    pretrainingV15Title: "GPT v1.5 pretraining", pretrainingV15Copy: "Train the separate v1.5 model on the binary dataset.",
     sftTitle: "Supervised fine-tuning", sftCopy: "Teach the model from instruction examples.",
+    sftV15Title: "SFT v1.5", sftV15Copy: "Fine-tune a completed v1.5 model.",
     rlhfTitle: "Human feedback (RLHF)", rlhfCopy: "Collect preferences, train a reward model, then run PPO.",
     deploymentTitle: "Deployment", deploymentCopy: "Launch the chat website with a selected model.",
     execution: "EXECUTION", currentRun: "Current run", stop: "Stop",
     inputPlaceholder: "Type a response for the running workflow...", send: "Send",
     inputHint: "Answer prompts such as checkpoint saving, crawler cleanup, or preference labels.",
-    runStage: "Run this stage", stageSettings: "STAGE SETTINGS", customizeStage: "Customize this stage",
+    runStage: "Run this stage", resumeStage: "Resume latest", confirmResume: "Resume the latest v1.5 checkpoint?",
+    stageSettings: "STAGE SETTINGS", customizeStage: "Customize this stage",
     stageSettingsHelp: "These settings apply only to this stage. Changes take effect on the next run.",
     saveChanges: "Save changes", aboutStage: "ABOUT THIS STAGE", stageOutput: "OUTPUT",
     helpfulTip: "HELPFUL TIP", footerLocal: "Small-LLM Training Studio · Runs locally on this machine",
@@ -37,13 +44,17 @@ const translations = {
     crawlerTip: "Gemini filtering needs GEMINI_API_KEY and GEMINI_MODEL in the project .env file. Keep request delays respectful of the source sites.",
     aboutPretraining: "Trains a GPT base model from UTF-8 text files in the configured corpus and saves the first checkpoint.",
     pretrainingTip: "Start with a small epoch count and batch size to estimate memory use before a long run.",
+    aboutPretrainingV15: "Trains the independent tied-weight v1.5 model from the binary dataset. It does not update the legacy SFT or deployment models.",
+    pretrainingV15Tip: "A new run starts from scratch and will not overwrite checkpoints. Use Resume latest after stopping; updates since the last checkpoint are lost. Keep the dashboard running.",
     aboutSft: "Fine-tunes the pretrained checkpoint using instruction/output examples from the SFT JSONL file.",
     sftTip: "Keep the instruction dataset valid JSONL. The configured base checkpoint must already exist.",
+    aboutSftV15: "Fine-tunes a completed v1.5 pretraining checkpoint with separate training and validation datasets.",
+    sftV15Tip: "Start only after v1.5 pretraining finishes. Checkpoints are saved once per epoch; stopping loses progress since the last epoch. Resume requires unchanged settings and data.",
     aboutRlhf: "Collects human comparisons, trains a pairwise reward model, and then optimizes the policy with PPO.",
     rlhfTip: "The preference collector pauses for human labels. Use A/B to choose, S to skip, or Q to finish.",
     aboutDeployment: "Starts the project's chat application using the selected checkpoint and generation settings. Stop it here when you want to free the model or port.",
     deploymentTip: "The chat app listens on 127.0.0.1. The dashboard can start it locally; exposing either app publicly requires a separate authenticated, HTTPS deployment.",
-    crawler: "Web crawler", pretraining: "GPT pretraining", sft: "Supervised fine-tuning",
+    crawler: "Web crawler", pretraining: "GPT pretraining", pretraining_v1_5: "GPT v1.5 pretraining", sft: "Supervised fine-tuning", sft_v1_5: "SFT v1.5",
     rlhf: "Human feedback (RLHF)", deployment: "Deployment",
     request_delay_seconds: "Delay between requests (seconds)",
     max_chapters_per_work: "Maximum chapters per work",
@@ -68,6 +79,13 @@ const translations = {
     weight_decay: "Weight decay", betas: "AdamW beta values", epsilon: "AdamW epsilon",
     sample_prompt: "Sample generation prompt", sample_max_new_tokens: "Sample length (tokens)",
     sample_temperature: "Sample temperature", sample_top_k: "Sample top-k",
+    dataset_path: "Binary dataset folder", latest_checkpoint_path: "Latest training checkpoint", best_checkpoint_path: "Best validation checkpoint",
+    completion_checkpoint_path: "Completed pretraining checkpoint", loss_weighting: "SFT loss weighting",
+    validation_path: "Validation dataset",
+    weight_tying: "Tie embedding and output weights", use_checkpointing: "Gradient checkpointing",
+    gradient_accumulation_steps: "Micro-batches per optimizer step", eval_batches: "Validation micro-batches",
+    checkpoint_interval_steps: "Checkpoint interval (optimizer steps)", logging_interval_steps: "Log interval (optimizer steps)",
+    warmup_steps: "Warmup (optimizer steps)", warmup_ratio: "Warmup fraction", min_lr_ratio: "Minimum learning-rate ratio", seed: "Random seed",
     preference_data_path: "Preference dataset", preference_collection: "Human preference collection",
     source_data_path: "Instruction examples", max_examples: "Maximum comparisons per collection",
     temperature: "Sampling temperature", top_k: "Sampling top-k",
@@ -79,6 +97,7 @@ const translations = {
     gae_lambda: "GAE lambda", value_coefficient: "Value loss coefficient",
     entropy_coefficient: "Entropy coefficient", port: "Chat website port",
     sentence_stop_after: "Stop after this many tokens once a sentence ends",
+    repetition_penalty: "Repetition penalty", allow_training_mode: "Enable A/B preference mode",
     "help.request_delay_seconds": "Wait time between crawls; increasing this reduces pressure on source services.",
     "help.max_chapters_per_work": "Upper bound for chapter pages fetched from one Wikisource work.",
     "help.max_download_bytes": "Limits how much plain text is downloaded for a book.",
@@ -96,7 +115,7 @@ const translations = {
     "help.data_path": "Project-relative folder or text file used by this stage.",
     "help.checkpoint_path": "Project-relative model checkpoint loaded before training or serving.",
     "help.output_path": "Project-relative path where the trained checkpoint is saved.",
-    "help.batch_size": "Examples processed together before an optimizer update. Larger batches use more memory.",
+    "help.batch_size": "Examples processed in one micro-batch. Larger batches use more memory.",
     "help.context_length": "Maximum token sequence length the model trains on.",
     "help.stride": "Token offset between consecutive pretraining sequences.",
     "help.shuffle": "Randomize example order each epoch.",
@@ -116,6 +135,22 @@ const translations = {
     "help.sample_max_new_tokens": "Maximum number of tokens in the post-training sample.",
     "help.sample_temperature": "Higher values make sample generation more varied.",
     "help.sample_top_k": "Restrict sample generation to the top-k likely tokens.",
+    "help.dataset_path": "Folder containing train.bin, val.bin and meta.json.",
+    "help.validation_path": "Held-out SFT JSONL used to select the best checkpoint.",
+    "help.latest_checkpoint_path": "Output path for the latest checkpoint; Resume latest loads this file.",
+    "help.best_checkpoint_path": "Path for the best validation checkpoint, separate from the latest checkpoint.",
+    "help.completion_checkpoint_path": "Completed pretraining checkpoint used to verify an earlier best checkpoint.",
+    "help.loss_weighting": "Use examples for equal response-level weight or tokens for token-level weight.",
+    "help.weight_tying": "Share the token embedding and output projection weights.",
+    "help.use_checkpointing": "Recompute block activations during backward to reduce GPU memory use.",
+    "help.gradient_accumulation_steps": "Number of micro-batches per optimizer update; the effective batch is batch size times this value.",
+    "help.eval_batches": "Number of validation micro-batches evaluated at each checkpoint.",
+    "help.checkpoint_interval_steps": "Save latest and evaluate for best after this many optimizer updates.",
+    "help.logging_interval_steps": "Print training progress after this many optimizer updates.",
+    "help.warmup_steps": "Optimizer updates used to warm up the learning rate.",
+    "help.warmup_ratio": "Fraction of SFT optimizer steps used for linear warmup.",
+    "help.min_lr_ratio": "Final cosine-decay learning rate as a fraction of the configured learning rate.",
+    "help.seed": "Seed for initialization, sampling and the deterministic data order.",
     "help.preference_data_path": "JSONL file containing human-labeled prompt/chosen/rejected records.",
     "help.source_data_path": "SFT examples used to build prompts for human preference collection.",
     "help.max_examples": "Maximum examples presented for labeling in one collection run.",
@@ -135,6 +170,8 @@ const translations = {
     "help.entropy_coefficient": "Weight of the entropy term that encourages response diversity.",
     "help.port": "Local port where the model chat website is served.",
     "help.sentence_stop_after": "Set to zero to disable sentence-boundary stopping.",
+    "help.repetition_penalty": "v1.5 penalty applied to already generated tokens; 1 disables it.",
+    "help.allow_training_mode": "Allow A/B preference collection in the chat app.",
   },
   "zh-TW": {
     workspace: "工作區", overview: "總覽", liveConsole: "即時主控台",
@@ -150,15 +187,22 @@ const translations = {
     gpuUnavailable: "NVIDIA GPU 遙測資料無法使用", activeJob: "執行中的工作", idle: "閒置",
     noWorkflowRunning: "目前沒有執行中的工作流程", pipeline: "訓練流程", chooseStage: "選擇訓練階段",
     stagePageNote: "開啟階段頁面以編輯設定並執行", configureStage: "設定階段 →",
+    configVersions: "v1.0 / v1.5 設定", configurationVersion: "設定版本",
+    legacyConfiguration: "v1.0（舊版）", v15Configuration: "v1.5",
+    configurationSource: "使用 Configs/ 中的獨立設定檔",
+    discardConfigurationChanges: "放棄尚未儲存的設定並切換版本？",
     crawlerTitle: "網頁爬蟲", crawlerCopy: "收集並整理公有領域文本。",
     pretrainingTitle: "GPT 預訓練", pretrainingCopy: "使用文本語料訓練基礎模型。",
+    pretrainingV15Title: "GPT v1.5 預訓練", pretrainingV15Copy: "使用二進位資料集訓練獨立的 v1.5 模型。",
     sftTitle: "監督式微調", sftCopy: "使用指令範例教導模型。",
+    sftV15Title: "SFT v1.5", sftV15Copy: "微調已完成預訓練的 v1.5 模型。",
     rlhfTitle: "人類回饋（RLHF）", rlhfCopy: "收集偏好、訓練獎勵模型，再執行 PPO。",
     deploymentTitle: "部署", deploymentCopy: "使用選定模型啟動聊天網站。",
     execution: "執行狀態", currentRun: "目前執行", stop: "停止",
     inputPlaceholder: "輸入工作流程所需的回覆…", send: "送出",
     inputHint: "可在此回答儲存模型、爬蟲清理或偏好標註等提示。",
-    runStage: "執行此階段", stageSettings: "階段設定", customizeStage: "自訂此階段",
+    runStage: "執行此階段", resumeStage: "繼續最新進度", confirmResume: "要繼續最新的 v1.5 訓練進度嗎？",
+    stageSettings: "階段設定", customizeStage: "自訂此階段",
     stageSettingsHelp: "這些設定只套用於目前階段，儲存後會在下次執行時生效。",
     saveChanges: "儲存變更", aboutStage: "階段說明", stageOutput: "輸出",
     helpfulTip: "操作提示", footerLocal: "Small-LLM 訓練工作室 · 僅在此電腦執行",
@@ -174,13 +218,17 @@ const translations = {
     crawlerTip: "Gemini 篩選需要在專案 .env 設定 GEMINI_API_KEY 和 GEMINI_MODEL。請設定適當的請求間隔。",
     aboutPretraining: "使用語料資料夾中的 UTF-8 文本訓練 GPT 基礎模型，並儲存第一階段檢查點。",
     pretrainingTip: "長時間訓練前，先以較少 Epoch 和較小批次估算所需記憶體。",
+    aboutPretrainingV15: "使用二進位資料集訓練獨立的 v1.5 權重綁定模型，不會更新舊版 SFT 或部署模型。",
+    pretrainingV15Tip: "新訓練會從頭開始且不覆寫檢查點。停止後請選擇繼續最新進度；上次儲存後的更新會遺失。請保持控制台運行。",
     aboutSft: "使用 SFT JSONL 中的指令與輸出範例，微調預訓練模型。",
     sftTip: "確認指令資料集為有效 JSONL，且設定的基礎檢查點已存在。",
+    aboutSftV15: "使用分開的訓練與驗證資料集微調已完成預訓練的 v1.5 模型。",
+    sftV15Tip: "僅在 v1.5 預訓練完成後啟動。每個 Epoch 儲存檢查點；停止會遺失上次儲存後的進度。繼續訓練時資料與設定不可變更。",
     aboutRlhf: "收集人工偏好比較、訓練成對獎勵模型，接著使用 PPO 優化策略模型。",
     rlhfTip: "偏好收集會暫停等待人工標註。按 A/B 選擇、S 跳過，或 Q 結束。",
     aboutDeployment: "使用指定檢查點和生成參數啟動聊天應用程式。要釋放模型或連接埠時，請在此停止。",
     deploymentTip: "聊天應用程式僅監聽 127.0.0.1。若要公開存取，需另外設定驗證與 HTTPS。",
-    crawler: "網頁爬蟲", pretraining: "GPT 預訓練", sft: "監督式微調",
+    crawler: "網頁爬蟲", pretraining: "GPT 預訓練", pretraining_v1_5: "GPT v1.5 預訓練", sft: "監督式微調", sft_v1_5: "SFT v1.5",
     rlhf: "人類回饋（RLHF）", deployment: "部署",
     request_delay_seconds: "請求間隔（秒）", max_chapters_per_work: "每部作品最多章節數",
     max_download_bytes: "最大下載大小（位元組）", wikisource_timeout_seconds: "Wikisource 請求逾時（秒）",
@@ -197,6 +245,13 @@ const translations = {
     learning_rate: "學習率", weight_decay: "權重衰減", betas: "AdamW Beta 值", epsilon: "AdamW Epsilon",
     sample_prompt: "生成範例提示", sample_max_new_tokens: "範例生成長度（Token）",
     sample_temperature: "範例生成溫度", sample_top_k: "範例 Top-K",
+    dataset_path: "二進位資料集資料夾", latest_checkpoint_path: "最新訓練檢查點", best_checkpoint_path: "最佳驗證檢查點",
+    completion_checkpoint_path: "已完成預訓練的檢查點", loss_weighting: "SFT 損失加權方式",
+    validation_path: "驗證資料集",
+    weight_tying: "綁定嵌入與輸出權重", use_checkpointing: "梯度檢查點",
+    gradient_accumulation_steps: "每次最佳化更新的微批次數", eval_batches: "驗證微批次數",
+    checkpoint_interval_steps: "儲存間隔（最佳化步數）", logging_interval_steps: "日誌間隔（最佳化步數）",
+    warmup_steps: "預熱（最佳化步數）", warmup_ratio: "預熱比例", min_lr_ratio: "最低學習率比例", seed: "隨機種子",
     preference_data_path: "偏好資料集", preference_collection: "人工偏好收集",
     source_data_path: "指令範例資料", max_examples: "每次最多比較數", temperature: "取樣溫度", top_k: "取樣 Top-K",
     reward_model: "獎勵模型", base_checkpoint_path: "獎勵模型基礎檢查點",
@@ -206,6 +261,7 @@ const translations = {
     kl_coefficient: "KL 懲罰係數", clip_range: "PPO Clip 範圍", gamma: "折扣因子",
     gae_lambda: "GAE Lambda", value_coefficient: "價值損失係數", entropy_coefficient: "熵係數",
     port: "聊天網站連接埠", sentence_stop_after: "句子結束後檢查的 Token 數",
+    repetition_penalty: "重複懲罰", allow_training_mode: "啟用 A/B 偏好比較模式",
     "help.request_delay_seconds": "每次爬取之間的等待時間；增加間隔可降低對來源網站的負載。",
     "help.max_chapters_per_work": "限制每部 Wikisource 作品最多抓取的章節頁數。",
     "help.max_download_bytes": "限制每本純文字書籍的下載量。",
@@ -223,7 +279,7 @@ const translations = {
     "help.data_path": "此階段使用的專案相對資料夾或檔案。",
     "help.checkpoint_path": "訓練或部署前載入的專案相對模型檢查點。",
     "help.output_path": "訓練後儲存模型檢查點的專案相對路徑。",
-    "help.batch_size": "每次最佳化更新同時處理的樣本數；批次越大，記憶體用量越高。",
+    "help.batch_size": "每個微批次同時處理的樣本數；批次越大，記憶體用量越高。",
     "help.context_length": "模型訓練時使用的最大 Token 序列長度。",
     "help.stride": "預訓練相鄰序列之間的 Token 位移量。",
     "help.shuffle": "每個 Epoch 隨機打亂樣本順序。",
@@ -243,6 +299,22 @@ const translations = {
     "help.sample_max_new_tokens": "訓練完成後生成範例的最大 Token 數。",
     "help.sample_temperature": "數值越高，範例生成內容越多樣。",
     "help.sample_top_k": "將範例生成限制在機率最高的 k 個 Token。",
+    "help.dataset_path": "包含 train.bin、val.bin 與 meta.json 的資料夾。",
+    "help.validation_path": "用於選擇最佳檢查點的獨立 SFT JSONL。",
+    "help.latest_checkpoint_path": "最新訓練檢查點的輸出路徑；繼續訓練時會載入此檔案。",
+    "help.best_checkpoint_path": "最佳驗證檢查點路徑，與最新檢查點分開儲存。",
+    "help.completion_checkpoint_path": "用於核對較早最佳檢查點的已完成預訓練檢查點。",
+    "help.loss_weighting": "examples 對每個回答等權；tokens 對每個 Token 等權。",
+    "help.weight_tying": "共享 Token 嵌入與輸出投影權重。",
+    "help.use_checkpointing": "反向傳播時重新計算區塊以減少 GPU 記憶體用量。",
+    "help.gradient_accumulation_steps": "每次最佳化更新累積的微批次數；有效批次為批次大小乘以此值。",
+    "help.eval_batches": "每次儲存檢查點時評估的驗證微批次數。",
+    "help.checkpoint_interval_steps": "每隔指定最佳化步數儲存最新進度並評估最佳檢查點。",
+    "help.logging_interval_steps": "每隔指定最佳化步數輸出訓練進度。",
+    "help.warmup_steps": "學習率預熱使用的最佳化步數。",
+    "help.warmup_ratio": "SFT 最佳化步數中用於線性預熱的比例。",
+    "help.min_lr_ratio": "餘弦衰減後最低學習率與設定學習率的比例。",
+    "help.seed": "初始化、取樣及確定性資料順序使用的種子。",
     "help.preference_data_path": "包含人工標註 prompt/chosen/rejected 記錄的 JSONL 檔案。",
     "help.source_data_path": "用於建立人工偏好比較提示的 SFT 範例。",
     "help.max_examples": "單次偏好收集最多呈現給標註者的範例數。",
@@ -262,25 +334,35 @@ const translations = {
     "help.entropy_coefficient": "鼓勵回應多樣性的熵項權重。",
     "help.port": "模型聊天網站使用的本機連接埠。",
     "help.sentence_stop_after": "設為 0 可停用句子邊界停止功能。",
+    "help.repetition_penalty": "v1.5 對已生成 Token 的懲罰；1 表示停用。",
+    "help.allow_training_mode": "允許在聊天應用程式中收集 A/B 偏好。",
   },
 };
 
 const stages = {
   crawler: {
     title: "crawlerTitle", description: "crawlerCopy", about: "aboutCrawler", tip: "crawlerTip",
-    output: "TrainingData/temp_raw_text", number: "00",
+    output: "TrainingData/sources/temp_raw_text", number: "00",
   },
   pretraining: {
     title: "pretrainingTitle", description: "pretrainingCopy", about: "aboutPretraining", tip: "pretrainingTip",
-    output: "Models/1-GPT_Checkpoint.pt", number: "01",
+    output: "Models/Small LLM v1/1-GPT_Checkpoint.pt", number: "01",
+  },
+  pretraining_v1_5: {
+    title: "pretrainingV15Title", description: "pretrainingV15Copy", about: "aboutPretrainingV15", tip: "pretrainingV15Tip",
+    output: "Models/v1_5/256M", number: "1.5",
   },
   sft: {
     title: "sftTitle", description: "sftCopy", about: "aboutSft", tip: "sftTip",
-    output: "Models/2-SFT_Checkpoint.pt", number: "02",
+    output: "Models/Small LLM v1/2-SFT_Checkpoint.pt", number: "02",
+  },
+  sft_v1_5: {
+    title: "sftV15Title", description: "sftV15Copy", about: "aboutSftV15", tip: "sftV15Tip",
+    output: "Models/v1_5/256M/2-SFT_v1_5_latest.pt", number: "2.5",
   },
   rlhf: {
     title: "rlhfTitle", description: "rlhfCopy", about: "aboutRlhf", tip: "rlhfTip",
-    output: "Models/3-RLHF_Checkpoint.pt", number: "03",
+    output: "Models/Small LLM v1/3-RLHF_Checkpoint.pt", number: "03",
   },
   deployment: {
     title: "deploymentTitle", description: "deploymentCopy", about: "aboutDeployment", tip: "deploymentTip",
@@ -299,6 +381,7 @@ let selectedRunId = null;
 let logCursor = 0;
 let knownActiveRun = null;
 let stageConfig = null;
+let stageConfigDirty = false;
 let pendingDeployment = null;
 let theme = localStorage.getItem("small-llm-theme") === "dark" ? "dark" : "light";
 const pageStage = document.body.dataset.stage;
@@ -340,9 +423,13 @@ function applyLanguage() {
     $("stageInfoTitle").textContent = tr(info.title);
     $("stageInfoText").textContent = tr(info.about);
     $("stageTip").textContent = tr(info.tip);
-    $("stageOutput").textContent = pageStage === "deployment" && stageConfig
-      ? `http://127.0.0.1:${stageConfig.port}`
-      : info.output;
+    let output = info.output;
+    if (stageConfig) {
+      if (pageStage === "deployment") output = `http://127.0.0.1:${stageConfig.port}`;
+      if (pageStage === "pretraining" || pageStage === "pretraining_v1_5") output = stageConfig.checkpoint_path;
+      if (pageStage === "sft" || pageStage === "sft_v1_5") output = stageConfig.output_path;
+    }
+    $("stageOutput").textContent = output;
     if (pageStage === "deployment" && stageConfig) {
       $("stageOutput").href = `http://127.0.0.1:${stageConfig.port}`;
     }
@@ -396,6 +483,7 @@ function setWorkflowStatus(workflow) {
   if (!$("jobDot")) return;
   if ($("stopButton")) $("stopButton").disabled = !active;
   if ($("runStage")) $("runStage").disabled = Boolean(active);
+  if ($("resumeStage")) $("resumeStage").disabled = Boolean(active);
   $("jobDot").classList.toggle("running", Boolean(active));
   if (!active) {
     $("jobState").textContent = tr("idle");
@@ -521,11 +609,12 @@ function inputValue(input, original) {
 function renderField(key, value, path) {
   const wrapper = document.createElement("div");
   wrapper.className = "config-field";
+  const displayKey = pageStage === "pretraining_v1_5" && key === "checkpoint_path" ? "latest_checkpoint_path" : key;
   const label = document.createElement("label");
   label.className = "field-label";
-  label.dataset.fieldLabel = key;
+  label.dataset.fieldLabel = displayKey;
   label.htmlFor = `field-${path.replaceAll(".", "-")}`;
-  label.textContent = tr(key);
+  label.textContent = tr(displayKey);
   wrapper.append(label);
 
   let input;
@@ -571,9 +660,9 @@ function renderField(key, value, path) {
 
   const help = document.createElement("p");
   help.className = "field-help";
-  help.dataset.fieldHelp = key;
-  help.textContent = translations[language][`help.${key}`]
-    || translations.en[`help.${key}`]
+  help.dataset.fieldHelp = displayKey;
+  help.textContent = translations[language][`help.${displayKey}`]
+    || translations.en[`help.${displayKey}`]
     || tr("stageSettingsHelp");
   wrapper.append(help);
   return wrapper;
@@ -609,6 +698,8 @@ function renderStageConfig() {
     $("stageOutput").textContent = `http://127.0.0.1:${stageConfig.port}`;
     $("stageOutput").href = `http://127.0.0.1:${stageConfig.port}`;
   }
+  if (["pretraining", "pretraining_v1_5"].includes(pageStage)) $("stageOutput").textContent = stageConfig.checkpoint_path;
+  if (["sft", "sft_v1_5"].includes(pageStage)) $("stageOutput").textContent = stageConfig.output_path;
 }
 
 function applyLanguageToToggleValues() {
@@ -623,6 +714,7 @@ async function loadStageConfig() {
   try {
     const result = await api(`/api/stages/${pageStage}/config`);
     stageConfig = result.config;
+    stageConfigDirty = false;
     renderStageConfig();
     $("configMessage").textContent = tr("configLoaded");
     $("configMessage").classList.remove("error");
@@ -649,6 +741,8 @@ async function saveStageConfig() {
       body: JSON.stringify(updated),
     });
     stageConfig = updated;
+    stageConfigDirty = false;
+    applyLanguage();
     $("configMessage").textContent = tr("configSaved");
     $("configMessage").classList.remove("error");
     notify(tr("configSaved"));
@@ -663,15 +757,23 @@ function getOriginalValue(path) {
 }
 
 function bindEvents() {
-  if ($("runStage")) {
-    $("runStage").addEventListener("click", async () => {
-      if (!window.confirm(tr("confirmRun"))) return;
+  if ($("stageVersion")) {
+    $("stageVersion").addEventListener("change", (event) => {
+      if (stageConfigDirty && !window.confirm(tr("discardConfigurationChanges"))) {
+        event.target.value = pageStage;
+        return;
+      }
+      window.location.href = `/stage/${event.target.value}`;
+    });
+  }
+  async function startStage(resume = false) {
+      if (!window.confirm(tr(resume ? "confirmResume" : "confirmRun"))) return;
       const tab = pageStage === "deployment" ? window.open("", "_blank") : null;
       if (tab) tab.document.body.textContent = tr("deploymentStarting");
       try {
         const result = await api("/api/run", {
           method: "POST",
-          body: JSON.stringify({stage: pageStage}),
+          body: JSON.stringify({stage: pageStage, resume}),
         });
         if (pageStage === "deployment") pendingDeployment = {runId: result.run_id, tab};
         selectedRunId = result.run_id;
@@ -684,8 +786,11 @@ function bindEvents() {
         if (tab && !tab.closed) tab.close();
         notify(error.message);
       }
-    });
   }
+  if ($("runStage")) {
+    $("runStage").addEventListener("click", () => startStage());
+  }
+  if ($("resumeStage")) $("resumeStage").addEventListener("click", () => startStage(true));
   if ($("stopButton")) {
     $("stopButton").addEventListener("click", async () => {
       try {
@@ -719,7 +824,9 @@ function bindEvents() {
     });
   }
   if ($("configFields")) {
+    $("configFields").addEventListener("input", () => { stageConfigDirty = true; });
     $("configFields").addEventListener("change", (event) => {
+      stageConfigDirty = true;
       if (event.target.matches(".toggle-control input")) applyLanguageToToggleValues();
     });
   }

@@ -7,8 +7,8 @@
   <nav class="nav">
     <a class="nav-item {% if not stage %}active{% endif %}" href="/"><span>◫</span><span data-i18n="overview">Overview</span></a>
     <a class="nav-item {% if stage == 'crawler' %}active{% endif %}" href="/stage/crawler"><span class="stage-index">00</span><span data-i18n="crawlerTitle">Web crawler</span></a>
-    <a class="nav-item {% if stage == 'pretraining' %}active{% endif %}" href="/stage/pretraining"><span class="stage-index">01</span><span data-i18n="pretrainingTitle">GPT pretraining</span></a>
-    <a class="nav-item {% if stage == 'sft' %}active{% endif %}" href="/stage/sft"><span class="stage-index">02</span><span data-i18n="sftTitle">Supervised fine-tuning</span></a>
+    <a class="nav-item {% if stage in ['pretraining', 'pretraining_v1_5'] %}active{% endif %}" href="/stage/pretraining"><span class="stage-index">01</span><span data-i18n="pretrainingTitle">GPT pretraining</span></a>
+    <a class="nav-item {% if stage in ['sft', 'sft_v1_5'] %}active{% endif %}" href="/stage/sft"><span class="stage-index">02</span><span data-i18n="sftTitle">Supervised fine-tuning</span></a>
     <a class="nav-item {% if stage == 'rlhf' %}active{% endif %}" href="/stage/rlhf"><span class="stage-index">03</span><span data-i18n="rlhfTitle">Human feedback (RLHF)</span></a>
     <a class="nav-item {% if stage == 'deployment' %}active{% endif %}" href="/stage/deployment"><span class="stage-index">04</span><span data-i18n="deploymentTitle">Deployment</span></a>
   </nav>

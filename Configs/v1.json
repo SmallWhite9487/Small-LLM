@@ -1,0 +1,95 @@
+{
+  "pretraining": {
+    "batch_size": 10,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "checkpoint_path": "Models/Small LLM v1/1-GPT_Checkpoint.pt",
+    "context_length": 1024,
+    "data_path": "TrainingData/sources/raw_text",
+    "drop_last": false,
+    "dropout": 0.1,
+    "embedding_dim": 1024,
+    "epochs": 384,
+    "epsilon": 1e-08,
+    "learning_rate": 0.0003,
+    "max_batches": 1024,
+    "num_heads": 8,
+    "num_layers": 8,
+    "num_workers": 0,
+    "sample_max_new_tokens": 256,
+    "sample_prompt": "One day,",
+    "sample_temperature": 0.5,
+    "sample_top_k": 20,
+    "shuffle": true,
+    "stride": 256,
+    "weight_decay": 0.01
+  },
+  "sft": {
+    "checkpoint_path": "Models/Small LLM v1/1-GPT_Checkpoint.pt",
+    "data_path": "TrainingData/sources/SFT-Instructions.jsonl",
+    "output_path": "Models/Small LLM v1/2-SFT_Checkpoint.pt",
+    "epochs": 1024,
+    "batch_size": 24,
+    "shuffle": true,
+    "drop_last": false,
+    "num_workers": 0,
+    "learning_rate": 1e-05,
+    "weight_decay": 0.01,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "epsilon": 1e-08
+  },
+  "rlhf": {
+    "ppo": {
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "checkpoint_path": "Models/Small LLM v1/2-SFT_Checkpoint.pt",
+      "clip_range": 0.2,
+      "entropy_coefficient": 0.01,
+      "epochs": 128,
+      "epsilon": 1e-08,
+      "gae_lambda": 0.95,
+      "gamma": 1,
+      "kl_coefficient": 0.05,
+      "learning_rate": 1e-06,
+      "max_new_tokens": 248,
+      "output_path": "Models/Small LLM v1/3-RLHF_Checkpoint.pt",
+      "ppo_epochs": 24,
+      "reward_model_path": "Models/Small LLM v1/3-RLHF_Reward_Model.pt",
+      "rollouts_per_epoch": 24,
+      "value_coefficient": 1,
+      "weight_decay": 0.01
+    },
+    "preference_collection": {
+      "checkpoint_path": "Models/Small LLM v1/2-SFT_Checkpoint.pt",
+      "max_examples": 4,
+      "max_new_tokens": 248,
+      "source_data_path": "TrainingData/sources/SFT-Instructions.jsonl",
+      "temperature": 0.8,
+      "top_k": 40
+    },
+    "preference_data_path": "TrainingData/rlhf/RLHF_Preferences.jsonl",
+    "reward_model": {
+      "base_checkpoint_path": "Models/Small LLM v1/2-SFT_Checkpoint.pt",
+      "batch_size": 128,
+      "betas": [
+        0.9,
+        0.999
+      ],
+      "epochs": 512,
+      "epsilon": 1e-08,
+      "learning_rate": 0.0001,
+      "num_workers": 0,
+      "output_path": "Models/Small LLM v1/3-RLHF_Reward_Model.pt",
+      "shuffle": true,
+      "train_backbone": true,
+      "weight_decay": 0.01
+    }
+  }
+}

@@ -1,0 +1,58 @@
+{
+  "pretraining_v1_5": {
+    "dataset_path": "TrainingData/prepared/bin_v1_5",
+    "checkpoint_path": "Models/v1_5/256M/1-GPT_v1_5_latest.pt",
+    "best_checkpoint_path": "Models/v1_5/256M/1-GPT_v1_5_best.pt",
+    "batch_size": 1,
+    "context_length": 1024,
+    "stride": 1024,
+    "embedding_dim": 1024,
+    "num_heads": 16,
+    "num_layers": 12,
+    "dropout": 0.1,
+    "weight_tying": true,
+    "use_checkpointing": true,
+    "gradient_accumulation_steps": 8,
+    "epochs": 1,
+    "max_batches": 487696,
+    "eval_batches": 4,
+    "checkpoint_interval_steps": 500,
+    "logging_interval_steps": 50,
+    "warmup_steps": 1000,
+    "min_lr_ratio": 0.1,
+    "sample_prompt": "Once upon a time",
+    "sample_max_new_tokens": 48,
+    "sample_temperature": 0.8,
+    "sample_top_k": 40,
+    "seed": 42,
+    "learning_rate": 0.0003,
+    "weight_decay": 0.01,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "epsilon": 1e-08
+  },
+  "sft_v1_5": {
+    "checkpoint_path": "Models/v1_5/256M/1-GPT_v1_5_best.pt",
+    "completion_checkpoint_path": "Models/v1_5/256M/1-GPT_v1_5_latest.pt",
+    "data_path": "TrainingData/sft/v1_5/balanced/train.jsonl",
+    "validation_path": "TrainingData/sft/v1_5/balanced/val.jsonl",
+    "output_path": "Models/v1_5/256M/2-SFT_v1_5_best.pt",
+    "latest_checkpoint_path": "Models/v1_5/256M/2-SFT_v1_5_balanced_latest.pt",
+    "epochs": 2,
+    "batch_size": 1,
+    "gradient_accumulation_steps": 8,
+    "seed": 42,
+    "learning_rate": 2e-05,
+    "warmup_ratio": 0.05,
+    "min_lr_ratio": 0.1,
+    "loss_weighting": "examples",
+    "weight_decay": 0.01,
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "epsilon": 1e-08
+  }
+}

@@ -1,17 +1,30 @@
 # Local model artifacts and training data
 Models/*
 !Models/.gitkeep
-TrainingData/Temp_Preferences.jsonl
-TrainingData/raw_text/*
-!TrainingData/raw_text/.gitkeep
-TrainingData/temp_raw_text/*
-TrainingData/test_clean_raw_text.py
-!TrainingData/temp_raw_text/.gitkeep
+Configs/legacy.Config.json
+TrainingData/rlhf/Temp_Preferences.jsonl
+TrainingData/sources/databricks-dolly-15k.jsonl
+TrainingData/sources/raw_text/*
+!TrainingData/sources/raw_text/.gitkeep
+TrainingData/sources/temp_raw_text/*
+!TrainingData/sources/temp_raw_text/.gitkeep
+TrainingData/prepared/
+TrainingData/sft/v1_5/
+TrainingData/work/
 WorkProgress/4-Deployment/dashboard.sqlite3*
 WorkProgress/4-Deployment/Logs/
-WorkProgress/4-Deployment/test_dashboard.py
-WorkProgress/4-Deployment/test_deployment_chat.py
-WorkProgress/3-RLHF/test_rlhf.py
+
+# Local tests and test reports
+test/
+tests/
+__tests__/
+test_*
+*_test.*
+*.test.*
+*.spec.*
+conftest.py
+pytest.ini
+test-reports/
 
 # Local Python environments and generated caches
 venv_gpu/

@@ -475,7 +475,7 @@ def process_staged_works(temp_directory, output_directory, client, model_names, 
             filtered_text = filter_work(client, model_names, staged_text)
         except Exception as error:
             print(f"  Failed to filter {staged_path.name}: {error}")
-            print("  Stopping filtering; unprocessed files remain in TrainingData/temp_raw_text for a later retry.")
+            print("  Stopping filtering; unprocessed files remain in TrainingData/sources/temp_raw_text for a later retry.")
             break
 
         if filtered_text:
@@ -516,8 +516,8 @@ def main():
         120,
         float,
     )
-    output_directory = PROJECT_ROOT / "TrainingData" / "raw_text"
-    temp_directory = PROJECT_ROOT / "TrainingData" / "temp_raw_text"
+    output_directory = PROJECT_ROOT / "TrainingData" / "sources" / "raw_text"
+    temp_directory = PROJECT_ROOT / "TrainingData" / "sources" / "temp_raw_text"
 
     output_directory.mkdir(parents=True, exist_ok=True)
     temp_directory.mkdir(parents=True, exist_ok=True)
@@ -529,7 +529,7 @@ def main():
     ]
     for _, source_directory, _ in sources:
         source_directory.mkdir(parents=True, exist_ok=True)
-    print("Crawling into source folders under TrainingData/temp_raw_text. Press Ctrl+C to stop.")
+    print("Crawling into source folders under TrainingData/sources/temp_raw_text. Press Ctrl+C to stop.")
     source_index = 0
     cooldowns = {}
     gutendex_failures = 0
@@ -595,7 +595,7 @@ def main():
         preclean_staged_works(temp_directory)
 
     if not confirm("Call the Gemini API to filter staged files?"):
-        print("Gemini filtering skipped. Staged files remain in TrainingData/temp_raw_text.")
+        print("Gemini filtering skipped. Staged files remain in TrainingData/sources/temp_raw_text.")
         return
 
     if not api_key or not model_name:

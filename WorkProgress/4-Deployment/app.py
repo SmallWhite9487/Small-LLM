@@ -27,11 +27,12 @@ sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress" / "2-SFT"))
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from main import GPTModel, Tokenizer
+from model_v1_5 import GPTV15
 from configuration import load_config
 from train_sft import format_prompt
 
 
-TEMP_PREFERENCES_PATH = PROJECT_ROOT / "TrainingData" / "Temp_Preferences.jsonl"
+TEMP_PREFERENCES_PATH = PROJECT_ROOT / "TrainingData" / "rlhf" / "Temp_Preferences.jsonl"
 
 
 class PreferenceStore:
@@ -214,13 +215,44 @@ class TranslationService:
         return self._translate(text, "en", target_language)
 
 
+class V15Tokenizer(Tokenizer):
+    def encode(self, text):
+        return self.enc.encode(text, disallowed_special=())
+
+
 def load_model(checkpoint_path):
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(checkpoint_path, map_location=device, weights_only=False)
-    model = GPTModel(**checkpoint["model_config"]).to(device)
-    model.load_state_dict(checkpoint["model_state_dict"])
+    checkpoint = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
+    if not isinstance(checkpoint, dict):
+        raise ValueError("Invalid model checkpoint: expected a dictionary.")
+    version = checkpoint.get("arch_version")
+    settings = checkpoint["model_config"]
+    weights = checkpoint.pop("model_state_dict")
+    checkpoint.pop("optimizer_state_dict", None)
+    if version in ("v1.5", "v1.5-sft"):
+        tokenizer = V15Tokenizer()
+        if settings["vocab_size"] != tokenizer.enc.n_vocab:
+            raise ValueError("v1.5 checkpoint vocabulary does not match cl100k_base.")
+        if version == "v1.5" and (
+            checkpoint.get("context_length") != settings["context_length"]
+            or checkpoint.get("weight_tying") != settings["weight_tying"]
+        ):
+            raise ValueError("v1.5 checkpoint architecture metadata is inconsistent.")
+        if settings["weight_tying"] and not torch.equal(
+            weights["token_embedding.weight"], weights["output_head.weight"]
+        ):
+            raise ValueError("v1.5 checkpoint has conflicting tied weights.")
+        model = GPTV15(**settings)
+    elif version is None:
+        model = GPTModel(**settings)
+        tokenizer = Tokenizer()
+    else:
+        raise ValueError(f"Unsupported checkpoint architecture: {version!r}")
+    model.load_state_dict(weights, strict=True)
+    del weights
+    model.to(device)
     model.eval()
-    return model, Tokenizer(), device, checkpoint
+    return model, tokenizer, device, checkpoint
 
 
 def resolve_checkpoint(checkpoint_path=None):
@@ -228,17 +260,24 @@ def resolve_checkpoint(checkpoint_path=None):
         return checkpoint_path
     deployment_config = load_config().get("deployment", {})
     configured_checkpoint = deployment_config.get("checkpoint_path")
+    default_rlhf_paths = (
+        PROJECT_ROOT / "Models" / "Small LLM v1" / "3-RLHF_Checkpoint.pt",
+        PROJECT_ROOT / "Models" / "3-RLHF_Checkpoint.pt",
+    )
     if configured_checkpoint:
         candidate = Path(configured_checkpoint)
         if not candidate.is_absolute():
             candidate = PROJECT_ROOT / candidate
         if candidate.is_file():
             return candidate
-        if candidate != PROJECT_ROOT / "Models" / "3-RLHF_Checkpoint.pt":
+        if candidate not in default_rlhf_paths:
             raise FileNotFoundError(f"Configured chat checkpoint not found: {candidate}")
-    fallback_checkpoint = PROJECT_ROOT / "Models" / "2-SFT_Checkpoint.pt"
-    if fallback_checkpoint.is_file():
-        return fallback_checkpoint
+        fallback_paths = (candidate.with_name("2-SFT_Checkpoint.pt"),)
+    else:
+        fallback_paths = tuple(path.with_name("2-SFT_Checkpoint.pt") for path in default_rlhf_paths)
+    for fallback_checkpoint in fallback_paths:
+        if fallback_checkpoint.is_file():
+            return fallback_checkpoint
     raise FileNotFoundError(
         "No chat checkpoint found. Train an SFT model or provide --checkpoint."
     )
@@ -271,7 +310,7 @@ def build_model_info(model, checkpoint, checkpoint_path, max_new_tokens, sentenc
     )
     rows = [
         ("Author", "SmallWhite"),
-        ("Model Name", "Small LLM v1"),
+        ("Model Name", "Small LLM v1.5" if checkpoint.get("arch_version") in ("v1.5", "v1.5-sft") else "Small LLM v1"),
         ("Parameters", f"{total_parameters:,} ({total_parameters / 1_000_000:.2f}M)"),
         ("Weight size", f"{weight_bytes / (1024 ** 2):.2f} MiB"),
         ("Training time", training_time),
@@ -301,6 +340,8 @@ def create_app(
     model_info,
     translation_service=None,
     preference_path=TEMP_PREFERENCES_PATH,
+    repetition_penalty=1.0,
+    allow_training_mode=True,
 ):
     app = Flask(__name__, root_path=str(Path(__file__).resolve().parent))
     app.wsgi_app = CloudflareRealIPMiddleware(app.wsgi_app)
@@ -310,7 +351,7 @@ def create_app(
 
     @app.get("/")
     def index():
-        return render_template("chat.html", model_info=model_info)
+        return render_template("chat.html", model_info=model_info, allow_training_mode=allow_training_mode)
 
     @app.before_request
     def check_training_origin():
@@ -346,6 +387,9 @@ def create_app(
             generated_text = tokenizer.decode(generated_tokens).strip()
             return bool(re.search(r"[.!?](?:\s|$)", generated_text))
 
+        generation_options = {}
+        if isinstance(model, GPTV15):
+            generation_options["repetition_penalty"] = repetition_penalty
         output_ids = model.generate(
             input_ids,
             max_new_tokens=max_new_tokens,
@@ -354,6 +398,7 @@ def create_app(
             eos_token_id=tokenizer.enc.eot_token,
             stop_token_sequences=[next_instruction_tokens],
             stop_callback=response_is_complete,
+            **generation_options,
         )
         generated_tokens = output_ids[0, input_ids.size(1):].tolist()
         if generated_tokens and generated_tokens[-1] == tokenizer.enc.eot_token:
@@ -376,6 +421,8 @@ def create_app(
             training = data.get("training", False)
             if not isinstance(training, bool):
                 raise ValueError("Training mode must be true or false.")
+            if training and not allow_training_mode:
+                return jsonify(error="Preference comparison mode is disabled."), 403
             history = data.get("history", [])
             if (not isinstance(history, list) or len(history) > 20
                     or any(not isinstance(turn, dict)
@@ -515,6 +562,14 @@ def main():
         help="Stop after the first complete sentence once this many tokens have been generated; use 0 to disable.",
     )
     args = parser.parse_args()
+    if args.max_new_tokens < 1:
+        parser.error("--max-new-tokens must be greater than zero")
+    repetition_penalty = deployment_config.get("repetition_penalty", 1.0)
+    if not isinstance(repetition_penalty, (int, float)) or not 1 <= repetition_penalty < float("inf"):
+        parser.error("deployment repetition_penalty must be finite and at least 1")
+    allow_training_mode = deployment_config.get("allow_training_mode", True)
+    if not isinstance(allow_training_mode, bool):
+        parser.error("deployment allow_training_mode must be true or false")
     args.checkpoint = resolve_checkpoint(args.checkpoint)
     if not args.checkpoint.is_file():
         raise FileNotFoundError(f"Model checkpoint not found: {args.checkpoint}")
@@ -527,7 +582,8 @@ def main():
         model, checkpoint, args.checkpoint, args.max_new_tokens, sentence_stop_after
     )
     app = create_app(
-        model, tokenizer, device, args.max_new_tokens, sentence_stop_after, model_info
+        model, tokenizer, device, args.max_new_tokens, sentence_stop_after, model_info,
+        repetition_penalty=repetition_penalty, allow_training_mode=allow_training_mode,
     )
     print(f"Chat UI: http://127.0.0.1:{args.port}")
     app.run(host="127.0.0.1", port=args.port, debug=False)

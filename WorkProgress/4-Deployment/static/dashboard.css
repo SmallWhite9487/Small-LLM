@@ -121,6 +121,10 @@ footer a{color:#687ce7;text-decoration:none}
 .stage-heading .eyebrow{margin-bottom:7px;color:#687ce7}
 .stage-heading h2{font-size:22px}
 .stage-description{margin:7px 0 0;color:#7f8a9b;font-size:12px;line-height:1.5}
+.stage-version{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;font-size:11px;color:#7f8a9b}
+.stage-version label{font-weight:700;color:#344154}
+.stage-version select{height:32px;min-width:145px;border:1px solid #dfe4ec;border-radius:6px;padding:0 8px;background:#fff;color:#344154;font:11px Manrope,sans-serif}
+.stage-version select:focus-visible{outline:2px solid #6075e6}
 .stage-run{width:155px;flex:0 0 155px}
 .stage-run:disabled{opacity:.45;cursor:not-allowed}
 .stage-layout{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(230px,.8fr);gap:15px;margin-bottom:25px;align-items:start}
@@ -162,6 +166,8 @@ footer a{color:#687ce7;text-decoration:none}
 [data-theme="dark"] .welcome{background:linear-gradient(112deg,#253e89,#394b97 70%,#5365ae)}
 [data-theme="dark"] .stage-heading,[data-theme="dark"] .config-panel,[data-theme="dark"] .info-card,[data-theme="dark"] .console-panel{background:var(--card)}
 [data-theme="dark"] .metric-value,[data-theme="dark"] .field-label{color:#e3eaf5}
+[data-theme="dark"] .stage-version label{color:#e3eaf5}
+[data-theme="dark"] .stage-version select{background:#101a29;color:#e3eaf5;border-color:#3a495e}
 [data-theme="dark"] .field-input,[data-theme="dark"] .console-controls select,[data-theme="dark"] .input-row input{background:#101a29;color:#e3eaf5;border-color:#3a495e}
 [data-theme="dark"] .stage-output,[data-theme="dark"] .config-path,[data-theme="dark"] .meter{background:#263449;color:#bdc9dc}
 [data-theme="dark"] .tip-card{background:#222e50;border-color:#374567}

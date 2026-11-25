@@ -28,8 +28,10 @@
       <p id="emptyChat" class="empty-chat" data-i18n="emptyChat">Your conversation will appear here.</p>
       <label for="message" data-i18n="messageLabel">Your message</label>
       <textarea id="message" data-i18n-placeholder="placeholder" placeholder="Ask something..."></textarea>
-      <label class="training-toggle"><input type="checkbox" id="trainingMode"><span data-i18n="trainingMode">Training mode: compare two answers</span></label>
-      <p class="notice" data-i18n="trainingNotice">When enabled, each submitted message and its answers are saved locally for review. Selected pairs are not added to training automatically. Translation may use external services; avoid sensitive information.</p>
+      <div {% if not allow_training_mode %}hidden{% endif %}>
+        <label class="training-toggle"><input type="checkbox" id="trainingMode"><span data-i18n="trainingMode">Training mode: compare two answers</span></label>
+        <p class="notice" data-i18n="trainingNotice">When enabled, each submitted message and its answers are saved locally for review. Selected pairs are not added to training automatically. Translation may use external services; avoid sensitive information.</p>
+      </div>
       <button id="send" type="button" data-i18n="send">Send</button>
       <p id="cacheStatus" class="cache-status" role="status"></p>
       <p id="status" class="status" role="status"></p>

@@ -40,22 +40,22 @@
           <a class="workflow-card stage-link" href="/stage/crawler">
             <div class="workflow-top"><span class="stage-icon crawler">⌕</span><span class="stage-number">00</span></div>
             <h3 data-i18n="crawlerTitle">Web crawler</h3><p data-i18n="crawlerCopy">Collect and prepare public-domain text.</p>
-            <div class="stage-output">TrainingData/temp_raw_text</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+            <div class="stage-output">TrainingData/sources/temp_raw_text</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
           </a>
           <a class="workflow-card stage-link" href="/stage/pretraining">
             <div class="workflow-top"><span class="stage-icon pretrain">⌘</span><span class="stage-number">01</span></div>
             <h3 data-i18n="pretrainingTitle">GPT pretraining</h3><p data-i18n="pretrainingCopy">Train the base model on the text corpus.</p>
-            <div class="stage-output">Models/1-GPT_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+            <div class="stage-output" data-i18n="configVersions">v1.0 / v1.5 configurations</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
           </a>
           <a class="workflow-card stage-link" href="/stage/sft">
             <div class="workflow-top"><span class="stage-icon sft">✳</span><span class="stage-number">02</span></div>
             <h3 data-i18n="sftTitle">Supervised fine-tuning</h3><p data-i18n="sftCopy">Teach the model from instruction examples.</p>
-            <div class="stage-output">Models/2-SFT_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+            <div class="stage-output" data-i18n="configVersions">v1.0 / v1.5 configurations</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
           </a>
           <a class="workflow-card stage-link" href="/stage/rlhf">
             <div class="workflow-top"><span class="stage-icon rlhf">◇</span><span class="stage-number">03</span></div>
             <h3 data-i18n="rlhfTitle">Human feedback (RLHF)</h3><p data-i18n="rlhfCopy">Collect preferences, train a reward model, then run PPO.</p>
-            <div class="stage-output">Models/3-RLHF_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
+            <div class="stage-output">Models/Small LLM v1/3-RLHF_Checkpoint.pt</div><span class="card-action" data-i18n="configureStage">Configure stage →</span>
           </a>
           <a class="workflow-card stage-link" href="/stage/deployment">
             <div class="workflow-top"><span class="stage-icon deployment">↗</span><span class="stage-number">04</span></div>

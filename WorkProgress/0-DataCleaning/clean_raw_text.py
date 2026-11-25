@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 
-RAW_TEXT_DIR = Path(__file__).resolve().parent / "raw_text"
+RAW_TEXT_DIR = Path(__file__).resolve().parents[2] / "TrainingData" / "sources" / "raw_text"
 CHUNK_SIZE = 1024 * 1024
 
 
