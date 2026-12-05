@@ -8,12 +8,18 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress" / "1-Training"))
 
 from main import GPTModel
+from model_v1_5 import GPTV15
 
 
 class PreferenceRewardModel(nn.Module):
-    def __init__(self, model_config, train_backbone=False):
+    def __init__(self, model_config, train_backbone=False, arch_version=None):
         super().__init__()
-        self.backbone = GPTModel(**model_config)
+        if arch_version is None:
+            self.backbone = GPTModel(**model_config)
+        elif arch_version in ("v1.5", "v1.5-sft", "v1.5-rlhf"):
+            self.backbone = GPTV15(**model_config)
+        else:
+            raise ValueError(f"Unsupported checkpoint architecture: {arch_version!r}")
         self.reward_head = nn.Linear(model_config["emb_dim"], 1)
         self.train_backbone = train_backbone
         if not train_backbone:

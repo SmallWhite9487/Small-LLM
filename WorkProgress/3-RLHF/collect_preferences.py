@@ -12,9 +12,8 @@ sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress" / "3-RLHF"))
 sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress"))
 sys.path.insert(0, str(PROJECT_ROOT))
 
-from common import load_preferences
+from common import load_preferences, model_and_tokenizer
 from configuration import load_config, resolve_config_path
-from main import GPTModel, Tokenizer
 from train_sft import format_prompt
 
 
@@ -42,10 +41,7 @@ def load_instruction_examples(data_path, limit):
             raise ValueError(f"Line {line_number} of {path} must have a non-empty output")
         if not isinstance(input_text, str):
             raise ValueError(f"Line {line_number} of {path} must have a string input")
-        prompt = instruction
-        if input_text.strip():
-            prompt += f"\n\nInput:\n{input_text}"
-        examples.append({"prompt": prompt, "answer": answer})
+        examples.append({"prompt": instruction, "input": input_text, "answer": answer})
         if len(examples) >= limit:
             break
 
@@ -65,11 +61,16 @@ def make_preference_record(prompt, answer_a, answer_b, preferred):
 
 
 def main():
-    rlhf_config = load_config()["rlhf"]
+    config = load_config()
+    version_parser = argparse.ArgumentParser(add_help=False)
+    version_parser.add_argument("--version", choices=("v1", "v1_5"), default="v1")
+    version, _ = version_parser.parse_known_args()
+    rlhf_config = config["rlhf_v1_5" if version.version == "v1_5" else "rlhf"]
     collection_config = rlhf_config["preference_collection"]
     parser = argparse.ArgumentParser(
         description="Collect human preference labels for SFT and generated responses."
     )
+    parser.add_argument("--version", choices=("v1", "v1_5"), default="v1")
     parser.add_argument(
         "--source-data",
         type=Path,
@@ -98,6 +99,17 @@ def main():
         parser.error("--max-examples, --max-new-tokens, --top-k, and --temperature must be positive")
 
     existing_preferences = []
+    split_paths = {
+        resolve_config_path(rlhf_config[key]).resolve()
+        for key in ("preference_data_path", "validation_data_path")
+        if key in rlhf_config
+    }
+    if args.version == "v1_5" and args.output.resolve() in split_paths:
+        if args.append or not args.output.is_file():
+            parser.error(
+                "Do not collect directly into a v1.5 train or validation split. "
+                "Use --output with a separate raw file and rebuild both splits with prepare_preferences.py."
+            )
     if args.output.is_file():
         try:
             existing_preferences = load_preferences(args.output)
@@ -118,18 +130,22 @@ def main():
         parser.error(str(error))
 
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    checkpoint = torch.load(args.checkpoint, map_location=device, weights_only=False)
-    model = GPTModel(**checkpoint["model_config"]).to(device)
+    checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
+    arch_version = checkpoint.get("arch_version")
+    if (args.version == "v1_5") != (arch_version in ("v1.5", "v1.5-sft", "v1.5-rlhf")):
+        parser.error("Selected version does not match the checkpoint architecture.")
+    model, tokenizer = model_and_tokenizer(checkpoint["model_config"], arch_version)
+    model = model.to(device)
     model.load_state_dict(checkpoint["model_state_dict"])
+    del checkpoint
     model.eval()
-    tokenizer = Tokenizer()
     saved_count = 0
 
     print("For each prompt, compare the SFT example with a model-generated answer.")
     print("Choose A or B, S to skip, or Q to finish and save your selections.")
     for index, example in enumerate(examples, start=1):
         prompt = example["prompt"]
-        prompt_ids = tokenizer.encode(format_prompt(prompt, ""))
+        prompt_ids = tokenizer.encode(format_prompt(prompt, example["input"]))
         input_ids = torch.tensor([prompt_ids], dtype=torch.long, device=device)
         generated_ids = model.generate(
             input_ids,
@@ -150,6 +166,8 @@ def main():
         if index % 2 == 0:
             candidates.reverse()
         print(f"\n[{index}/{len(examples)}] Prompt:\n{prompt}")
+        if example["input"]:
+            print(f"\nInput:\n{example['input']}")
         print(f"\nA:\n{candidates[0]}")
         print(f"\nB:\n{candidates[1]}")
         while True:
@@ -164,6 +182,8 @@ def main():
         preference = make_preference_record(
             prompt, candidates[0], candidates[1], preferred
         )
+        if example["input"]:
+            preference["input"] = example["input"]
         args.output.parent.mkdir(parents=True, exist_ok=True)
         with args.output.open("a", encoding="utf-8") as file:
             file.write(json.dumps(preference, ensure_ascii=False) + "\n")

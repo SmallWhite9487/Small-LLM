@@ -3,6 +3,7 @@ Models/*
 !Models/.gitkeep
 Configs/legacy.Config.json
 TrainingData/rlhf/Temp_Preferences.jsonl
+TrainingData/rlhf/v1_5/
 TrainingData/sources/databricks-dolly-15k.jsonl
 TrainingData/sources/raw_text/*
 !TrainingData/sources/raw_text/.gitkeep

@@ -67,7 +67,7 @@ class GPTV15(nn.Module):
             if isinstance(module, nn.Linear) and module.bias is not None:
                 nn.init.zeros_(module.bias)
 
-    def forward(self, input_ids, targets=None, last_token_only=False):
+    def forward_hidden(self, input_ids):
         length = input_ids.shape[1]
         if length > self.context_length:
             raise ValueError(f"Input length {length} exceeds context length {self.context_length}.")
@@ -80,11 +80,15 @@ class GPTV15(nn.Module):
                 x = checkpoint(block, x, use_reentrant=False)
             else:
                 x = block(x)
+        return self.final_norm(x)
+
+    def forward(self, input_ids, targets=None, last_token_only=False):
+        x = self.forward_hidden(input_ids)
         if last_token_only:
             if targets is not None:
                 raise ValueError("last_token_only cannot be used with training targets.")
             x = x[:, -1:, :]
-        logits = self.output_head(self.final_norm(x))
+        logits = self.output_head(x)
         loss = None if targets is None else F.cross_entropy(logits.flatten(0, 1), targets.flatten())
         return logits, loss
 

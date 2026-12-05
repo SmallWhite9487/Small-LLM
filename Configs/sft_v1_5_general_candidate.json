@@ -1,0 +1,19 @@
+{
+  "checkpoint_path": "Models/v1_5/256M/1-GPT_v1_5_best.pt",
+  "completion_checkpoint_path": "Models/v1_5/256M/1-GPT_v1_5_latest.pt",
+  "data_path": "TrainingData/sft/v1_5/candidates/general/train.jsonl",
+  "validation_path": "TrainingData/sft/v1_5/balanced/val.jsonl",
+  "output_path": "Models/v1_5/256M/2-SFT_v1_5_general_candidate_best.pt",
+  "latest_checkpoint_path": "Models/v1_5/256M/2-SFT_v1_5_general_candidate_latest.pt",
+  "epochs": 1,
+  "batch_size": 1,
+  "gradient_accumulation_steps": 8,
+  "seed": 42,
+  "learning_rate": 0.00002,
+  "warmup_ratio": 0.05,
+  "min_lr_ratio": 0.1,
+  "loss_weighting": "examples",
+  "weight_decay": 0.01,
+  "betas": [0.9, 0.999],
+  "epsilon": 1e-08
+}

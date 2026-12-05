@@ -17,8 +17,7 @@ sys.path.insert(0, str(PROJECT_ROOT / "WorkProgress"))
 sys.path.insert(0, str(PROJECT_ROOT))
 
 from configuration import load_config, resolve_config_path
-from main import GPTModel, Tokenizer
-from common import encode_prompt, load_preferences
+from common import encode_prompt, load_preferences, model_and_tokenizer
 from reward_model import PreferenceRewardModel
 
 
@@ -77,9 +76,14 @@ def calculate_gae(rewards, values, gamma, gae_lambda):
 
 
 def main():
-    training_config = load_config()["rlhf"]
+    config = load_config()
+    version_parser = argparse.ArgumentParser(add_help=False)
+    version_parser.add_argument("--version", choices=("v1", "v1_5"), default="v1")
+    version, _ = version_parser.parse_known_args()
+    training_config = config["rlhf_v1_5" if version.version == "v1_5" else "rlhf"]
     ppo_config = training_config["ppo"]
     parser = argparse.ArgumentParser(description="Optimize an SFT model with PPO and a learned reward model.")
+    parser.add_argument("--version", choices=("v1", "v1_5"), default="v1")
     parser.add_argument(
         "--checkpoint", type=Path, default=resolve_config_path(ppo_config["checkpoint_path"])
     )
@@ -109,6 +113,10 @@ def main():
         "--validate-only", action="store_true",
         help="Check PPO settings against the base checkpoint without starting training.",
     )
+    parser.add_argument(
+        "--experimental-allow-unvalidated-reward", action="store_true",
+        help="Bypass the v1.5 preference-data and held-out accuracy safeguards for isolated experiments.",
+    )
     args = parser.parse_args()
 
     if not args.checkpoint.is_file():
@@ -117,11 +125,16 @@ def main():
         parser.error("--epochs, --rollouts-per-epoch, and --ppo-epochs must be positive")
     if args.max_new_tokens < 1 or args.learning_rate <= 0:
         parser.error("--max-new-tokens and --learning-rate must be positive")
+    if args.version == "v1_5" and not args.validate_only and args.output.exists():
+        raise FileExistsError(f"Refusing to overwrite an existing RLHF model: {args.output}")
     if args.kl_coefficient < 0 or not 0 < args.clip_range < 1:
         parser.error("--kl-coefficient must be non-negative; --clip-range must be in (0, 1)")
 
     checkpoint = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     model_config = checkpoint["model_config"]
+    arch_version = checkpoint.get("arch_version")
+    if (args.version == "v1_5") != (arch_version in ("v1.5", "v1.5-sft", "v1.5-rlhf")):
+        parser.error("Selected version does not match the checkpoint architecture.")
     context_length = model_config["context_length"]
     if context_length < 3:
         parser.error(f"The checkpoint context length ({context_length}) must be at least 3 for PPO.")
@@ -139,28 +152,39 @@ def main():
         raise FileNotFoundError(
             f"Reward model not found: {args.reward_model}. Train it first with train_reward_model.py."
         )
+    reward_checkpoint = torch.load(args.reward_model, map_location="cpu", weights_only=False)
+    if reward_checkpoint["model_config"] != model_config or reward_checkpoint.get("arch_version") != arch_version:
+        raise ValueError("Reward model and policy must have matching model configurations")
+    if args.version == "v1_5" and not args.experimental_allow_unvalidated_reward:
+        metadata = reward_checkpoint.get("training_metadata", {})
+        if (metadata.get("examples", 0) < 100 or metadata.get("validation_examples", 0) < 30
+                or not isinstance(metadata.get("validation_accuracy"), (int, float))
+                or metadata["validation_accuracy"] < 0.6):
+            raise ValueError(
+                "v1.5 PPO requires at least 100 training pairs, 30 held-out pairs and "
+                "60% held-out accuracy. Collect more reviewed preferences or use "
+                "--experimental-allow-unvalidated-reward for an isolated experiment."
+            )
     preferences = load_preferences(args.data)
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     auxiliary_device = torch.device("cpu")
-    policy = GPTModel(**model_config).to(device)
+    policy, tokenizer = model_and_tokenizer(model_config, arch_version)
+    policy = policy.to(device)
     policy.load_state_dict(checkpoint["model_state_dict"])
-    reference = GPTModel(**model_config).to(auxiliary_device)
+    reference, _ = model_and_tokenizer(model_config, arch_version)
+    reference = reference.to(auxiliary_device)
     reference.load_state_dict(checkpoint["model_state_dict"])
     del checkpoint
     policy.eval()
     reference.eval()
 
-    reward_checkpoint = torch.load(args.reward_model, map_location="cpu", weights_only=False)
-    if reward_checkpoint["model_config"] != model_config:
-        raise ValueError("Reward model and policy must have matching model configurations")
     reward_model = PreferenceRewardModel(
-        model_config, train_backbone=reward_checkpoint.get("train_backbone", False)
+        model_config, train_backbone=reward_checkpoint.get("train_backbone", False), arch_version=arch_version
     ).to(auxiliary_device)
     reward_model.load_state_dict(reward_checkpoint["model_state_dict"])
     reward_model.eval()
     del reward_checkpoint
 
-    tokenizer = Tokenizer()
     value_head = nn.Linear(model_config["emb_dim"], 1).to(device)
     optimizer = torch.optim.AdamW(
         list(policy.parameters()) + list(value_head.parameters()),
@@ -172,7 +196,7 @@ def main():
     max_new_tokens = args.max_new_tokens
     prompt_capacity = model_config["context_length"] - max_new_tokens
     prompt_ids = [
-        encode_prompt(tokenizer, record["prompt"], prompt_capacity)
+        encode_prompt(tokenizer, record["prompt"], prompt_capacity, record.get("input", ""))
         for record in preferences
     ]
     started_at = datetime.now(timezone.utc)
@@ -197,8 +221,9 @@ def main():
                 reference_log_probs, _, _ = action_statistics(
                     reference, sequence, prompt_length
                 )
+            reward_sequence = sequence[:-1] if sequence[-1] == tokenizer.enc.eot_token else sequence
             reward_input = torch.tensor(
-                sequence, dtype=torch.long, device=auxiliary_device
+                reward_sequence, dtype=torch.long, device=auxiliary_device
             ).unsqueeze(0)
             reward = reward_model.score(reward_input).item()
             old_log_probs_tensor = torch.tensor(old_log_probs, dtype=torch.float32)
@@ -293,6 +318,7 @@ def main():
         {
             "model_state_dict": policy.state_dict(),
             "model_config": model_config,
+            "arch_version": "v1.5-rlhf" if arch_version is not None else None,
             "training_metadata": {
                 "algorithm": "PPO with learned preference reward model",
                 "started_at": started_at.isoformat(),

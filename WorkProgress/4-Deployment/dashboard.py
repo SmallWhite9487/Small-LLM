@@ -38,6 +38,11 @@ STAGES = {
         PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "train_reward_model.py",
         PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "train_ppo.py",
     ],
+    "rlhf_v1_5": [
+        PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "collect_preferences.py",
+        PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "train_reward_model.py",
+        PROJECT_ROOT / "WorkProgress" / "3-RLHF" / "train_ppo.py",
+    ],
     "deployment": [PROJECT_ROOT / "WorkProgress" / "4-Deployment" / "app.py"],
 }
 STAGE_CONFIG_KEYS = {
@@ -47,6 +52,7 @@ STAGE_CONFIG_KEYS = {
     "sft": "sft",
     "sft_v1_5": "sft_v1_5",
     "rlhf": "rlhf",
+    "rlhf_v1_5": "rlhf_v1_5",
     "deployment": "deployment",
 }
 
@@ -250,10 +256,15 @@ class WorkflowManager:
 
     def _commands_for_stage(self, stage, resume=False):
         commands = []
-        if stage == "rlhf":
-            commands.append([sys.executable, "-u", str(STAGES[stage][-1]), "--validate-only"])
+        if stage in {"rlhf", "rlhf_v1_5"}:
+            preflight = [sys.executable, "-u", str(STAGES[stage][-1]), "--validate-only"]
+            if stage == "rlhf_v1_5":
+                preflight.extend(["--version", "v1_5"])
+            commands.append(preflight)
         for script in STAGES[stage]:
             command = [sys.executable, "-u", str(script)]
+            if stage == "rlhf_v1_5":
+                command.extend(["--version", "v1_5"])
             if stage == "pretraining_v1_5" and resume:
                 config = self.config_store.read()[stage]
                 checkpoint = Path(config["checkpoint_path"])

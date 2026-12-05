@@ -54,5 +54,49 @@
       0.999
     ],
     "epsilon": 1e-08
+  },
+  "rlhf_v1_5": {
+    "preference_data_path": "TrainingData/rlhf/v1_5/train.jsonl",
+    "validation_data_path": "TrainingData/rlhf/v1_5/val.jsonl",
+    "preference_collection": {
+      "checkpoint_path": "Models/v1_5/256M/2-SFT_v1_5_best.pt",
+      "source_data_path": "TrainingData/sft/v1_5/balanced/train.jsonl",
+      "max_examples": 20,
+      "max_new_tokens": 128,
+      "temperature": 0.8,
+      "top_k": 40
+    },
+    "reward_model": {
+      "base_checkpoint_path": "Models/v1_5/256M/2-SFT_v1_5_best.pt",
+      "output_path": "Models/v1_5/256M/3-RLHF_reward_candidate.pt",
+      "epochs": 3,
+      "batch_size": 1,
+      "learning_rate": 0.00001,
+      "weight_decay": 0.01,
+      "betas": [0.9, 0.999],
+      "epsilon": 1e-08,
+      "num_workers": 0,
+      "shuffle": true,
+      "train_backbone": false
+    },
+    "ppo": {
+      "checkpoint_path": "Models/v1_5/256M/2-SFT_v1_5_best.pt",
+      "reward_model_path": "Models/v1_5/256M/3-RLHF_reward_candidate.pt",
+      "output_path": "Models/v1_5/256M/3-RLHF_candidate.pt",
+      "epochs": 1,
+      "rollouts_per_epoch": 8,
+      "ppo_epochs": 1,
+      "max_new_tokens": 64,
+      "learning_rate": 0.000001,
+      "kl_coefficient": 0.05,
+      "clip_range": 0.2,
+      "gamma": 1,
+      "gae_lambda": 0.95,
+      "value_coefficient": 1,
+      "entropy_coefficient": 0.01,
+      "weight_decay": 0.01,
+      "betas": [0.9, 0.999],
+      "epsilon": 1e-08
+    }
   }
 }

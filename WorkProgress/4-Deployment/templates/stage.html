@@ -26,16 +26,19 @@
           <p class="eyebrow" id="stageEyebrow">STAGE</p>
           <h2 id="stageTitle"></h2>
           <p id="stageDescription" class="stage-description"></p>
-          {% if stage in ['pretraining', 'pretraining_v1_5', 'sft', 'sft_v1_5'] %}
+          {% if stage in ['pretraining', 'pretraining_v1_5', 'sft', 'sft_v1_5', 'rlhf', 'rlhf_v1_5'] %}
           <div class="stage-version">
             <label for="stageVersion" data-i18n="configurationVersion">Configuration</label>
             <select id="stageVersion">
               {% if stage in ['pretraining', 'pretraining_v1_5'] %}
               <option value="pretraining" {% if stage == 'pretraining' %}selected{% endif %} data-i18n="legacyConfiguration">v1.0 (legacy)</option>
               <option value="pretraining_v1_5" {% if stage == 'pretraining_v1_5' %}selected{% endif %} data-i18n="v15Configuration">v1.5</option>
-              {% else %}
+              {% elif stage in ['sft', 'sft_v1_5'] %}
               <option value="sft" {% if stage == 'sft' %}selected{% endif %} data-i18n="legacyConfiguration">v1.0 (legacy)</option>
               <option value="sft_v1_5" {% if stage == 'sft_v1_5' %}selected{% endif %} data-i18n="v15Configuration">v1.5</option>
+              {% else %}
+              <option value="rlhf" {% if stage == 'rlhf' %}selected{% endif %} data-i18n="legacyConfiguration">v1.0 (legacy)</option>
+              <option value="rlhf_v1_5" {% if stage == 'rlhf_v1_5' %}selected{% endif %} data-i18n="v15Configuration">v1.5</option>
               {% endif %}
             </select>
             <span data-i18n="configurationSource">Separate files in Configs/</span>

@@ -109,7 +109,7 @@ The script asks whether to save the model to `Models/Small LLM v1/1-GPT_Checkpoi
 
 ### Independent v1.5 pretraining
 
-The independent v1.5 CLI reads `pretraining_v1_5` in `Configs/v1_5.json` and `TrainingData/prepared/bin_v1_5/` without changing the v1.0 workflow. The 254,852,096-parameter configuration has 1024-token context, 1024 dimensions, 16 heads, 12 layers, tied weights, SDPA attention and gradient checkpointing. Formal training requires BF16-capable CUDA; benchmarks also support CPU and float32 fallback. Fused AdamW is used when available. Use the separate v1.5 SFT workflow; legacy SFT and RLHF cannot load v1.5 checkpoints.
+The independent v1.5 CLI reads `pretraining_v1_5` in `Configs/v1_5.json` and `TrainingData/prepared/bin_v1_5/` without changing the v1.0 workflow. The 254,852,096-parameter configuration has 1024-token context, 1024 dimensions, 16 heads, 12 layers, tied weights, SDPA attention and gradient checkpointing. Formal training requires BF16-capable CUDA; benchmarks also support CPU and float32 fallback. Fused AdamW is used when available. Use the separate v1.5 SFT workflow and select v1.5 for RLHF; legacy v1.0 model checkpoints are incompatible.
 
 On the **GPT pretraining** dashboard page, select **v1.5**, save any changes and choose **Run this stage** to start a new run, or **Resume latest** to continue its latest checkpoint. Keep the dashboard running during training; stopping the workflow loses updates since the last checkpoint. Restart an already-running dashboard after updating its code.
 
@@ -141,7 +141,7 @@ By default, this loads `Models/Small LLM v1/1-GPT_Checkpoint.pt` and saves `Mode
 
 ### Independent v1.5 SFT
 
-The separate v1.5 SFT workflow accepts a completed pretraining checkpoint, or an earlier best checkpoint verified against the configured completed checkpoint's architecture, schedule, dataset identity, progress and best loss. These metadata checks do not prove a cryptographic run identity. It does not change legacy SFT or RLHF. The deployment app can load v1.5 SFT checkpoints.
+The separate v1.5 SFT workflow accepts a completed pretraining checkpoint, or an earlier best checkpoint verified against the configured completed checkpoint's architecture, schedule, dataset identity, progress and best loss. These metadata checks do not prove a cryptographic run identity. It does not change the legacy SFT workflow. The deployment app can load v1.5 SFT checkpoints.
 
 Prepare a separate dataset (this refuses to overwrite an existing output):
 
@@ -158,6 +158,14 @@ For review, `python "WorkProgress/0-DataCleaning/filter_wiki_sft.py"` creates a 
 After restarting the dashboard, open **Supervised fine-tuning**, select **v1.5**, and choose **Run this stage**, or **Resume latest** after an interruption. The balanced configuration uses two epochs, batch size one, eight accumulation steps, learning rate `2e-5`, linear warmup for 5% of optimizer updates and cosine decay to 10% of that rate. Example-weighted response loss avoids long Wikipedia answers dominating solely because they contain more tokens; the prompt is masked, and truncated responses retain EOT. Validation uses the same example weighting and selects `2-SFT_v1_5_best.pt`; `2-SFT_v1_5_balanced_latest.pt` is used for resume. BF16-capable CUDA is required. Checkpoints are saved at epoch boundaries, so stopping loses progress since the last completed epoch. Resume requires unchanged data, settings and pretraining checkpoints, and both SFT checkpoints, including scheduler state. New runs refuse to overwrite existing checkpoints. If interrupted between writing the first best and latest files, inspect the best file before copying it to the latest path; inspect any `.tmp` file before removing it.
 
 Existing balanced SFT checkpoints can resume after the documented dataset relocation: the old paths are recognized only for these two files, and their content hashes and all other settings must still match. A checkpoint whose configured epochs are already complete cannot be resumed.
+
+For an experimental broader instruction mix, run `python "WorkProgress/0-DataCleaning/prepare_general_sft.py"`; it keeps the balanced data, adds disjoint Dolly instructions and leaves the deployed model and original dataset untouched. It refuses to overwrite an existing candidate. The existing balanced validation set is reused, so its score alone does not establish generalization and comparisons should include held-out tasks and dialogue quality. To train a separate candidate, run:
+
+```powershell
+.\venv_gpu\Scripts\python.exe "WorkProgress\2-SFT\train_sft_v1_5.py" --config "Configs\sft_v1_5_general_candidate.json"
+```
+
+Candidate checkpoints do not replace the deployed checkpoint. Evaluate their responses before changing `Configs/shared.json`. The model has 254.85M parameters and was pretrained on approximately 499M tokens; additional SFT or preference training cannot guarantee GPT-3-class general capability.
 
 Alternatively:
 
@@ -181,6 +189,23 @@ python "WorkProgress/3-RLHF/collect_preferences.py" --append
 ```
 
 For meaningful alignment, collect a diverse set of human comparisons; the default collection count is only a starting point and can be changed in `Configs/v1.json`.
+
+The RLHF stage also offers a v1.5 configuration in `Configs/v1_5.json`. To prepare a separate v1.5 preference dataset from existing pairs and explicitly selected local chat comparisons, run `python "WorkProgress/3-RLHF/prepare_preferences.py"`. It deduplicates pairs, rejects contradictory labels and splits by prompt; pending comparisons are excluded. The resulting local files may contain private conversations and are ignored by Git. Selecting v1.5 in the dashboard uses the v1.5 model and tokenizer; reward training reports held-out preference accuracy. Its small initial holdout cannot establish general reward quality.
+
+For additional v1.5 comparisons, collect into a separate raw file using `collect_preferences.py --version v1_5 --output "TrainingData/rlhf/v1_5/new_preferences.jsonl"`; add `--append` on subsequent collection runs. Do not append directly to either split. Rebuild a fresh dataset with `prepare_preferences.py --additional "TrainingData/rlhf/v1_5/new_preferences.jsonl" --train NEW_TRAIN --validation NEW_VAL --manifest NEW_MANIFEST`, then point the v1.5 configuration to those files and use new checkpoint paths. Existing datasets and checkpoints are never overwritten.
+
+For an isolated larger reward-model experiment, `prepare_hh_preferences.py` accepts the original `helpful-base/train.jsonl.gz` and `test.jsonl.gz` from [Anthropic HH-RLHF](https://huggingface.co/datasets/Anthropic/hh-rlhf) at revision `09be8c5bbc57cb3887f3a9732ad6aa7ec602a1fa`. The files must match the pinned SHA-256 hashes in the script. It retains single-turn pairs within a 128-token prompt and answer budget, excludes exact train/test prompt overlaps, and samples 2,000 training and 300 source-test pairs by default:
+
+```powershell
+.\venv_gpu\Scripts\python.exe "WorkProgress\3-RLHF\prepare_hh_preferences.py" --source "TrainingData\rlhf\v1_5\public_hh\source" --output "TrainingData\rlhf\v1_5\public_hh\prepared"
+.\venv_gpu\Scripts\python.exe "WorkProgress\3-RLHF\train_reward_model.py" --version v1_5 --data "TrainingData\rlhf\v1_5\public_hh\prepared\train.jsonl" --validation "TrainingData\rlhf\v1_5\public_hh\prepared\test.jsonl" --output "Models\v1_5\256M\3-RLHF_reward_hh_candidate.pt" --epochs 2 --batch-size 4 --learning-rate 0.0001 --freeze-backbone
+```
+
+The source is MIT licensed, Copyright (c) 2022 Anthropic; preserve its license and source attribution if redistributing the data. Its authors warn it can contain offensive or unsafe content and **must not be used to supervise a dialogue model**. Filtering and in-domain preference accuracy do not establish content safety, factual quality or real-world alignment; this experimental reward model does not replace the deployed policy. Test on independent local preferences and safety evaluations before any PPO use.
+
+To reduce the risk of optimizing against an unreliable reward model, v1.5 PPO refuses to run unless its reward checkpoint records at least 100 training pairs, 30 held-out pairs and 60% held-out accuracy. These are conservative minimum checks, not a guarantee of safe or useful behavior. For explicitly isolated experiments only, the PPO CLI accepts `--experimental-allow-unvalidated-reward`; the dashboard does not bypass the checks. New v1.5 RLHF outputs use separate candidate paths and do not overwrite existing models.
+
+For reproducible single-turn and history probes, run `python "WorkProgress/4-Deployment/evaluate_chat.py" --checkpoint <checkpoint> --output <new-report.json>`. Review the actual responses for factual accuracy; this small fixed probe is not a GPT-3 benchmark.
 
 Then train the preference reward model and optimize the SFT model with PPO:
 

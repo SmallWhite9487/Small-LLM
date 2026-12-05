@@ -229,7 +229,7 @@ def load_model(checkpoint_path):
     settings = checkpoint["model_config"]
     weights = checkpoint.pop("model_state_dict")
     checkpoint.pop("optimizer_state_dict", None)
-    if version in ("v1.5", "v1.5-sft"):
+    if version in ("v1.5", "v1.5-sft", "v1.5-rlhf"):
         tokenizer = V15Tokenizer()
         if settings["vocab_size"] != tokenizer.enc.n_vocab:
             raise ValueError("v1.5 checkpoint vocabulary does not match cl100k_base.")
@@ -310,7 +310,7 @@ def build_model_info(model, checkpoint, checkpoint_path, max_new_tokens, sentenc
     )
     rows = [
         ("Author", "SmallWhite"),
-        ("Model Name", "Small LLM v1.5" if checkpoint.get("arch_version") in ("v1.5", "v1.5-sft") else "Small LLM v1"),
+        ("Model Name", "Small LLM v1.5" if checkpoint.get("arch_version") in ("v1.5", "v1.5-sft", "v1.5-rlhf") else "Small LLM v1"),
         ("Parameters", f"{total_parameters:,} ({total_parameters / 1_000_000:.2f}M)"),
         ("Weight size", f"{weight_bytes / (1024 ** 2):.2f} MiB"),
         ("Training time", training_time),

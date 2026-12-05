@@ -9,7 +9,7 @@ CONFIG_DIR = PROJECT_ROOT / "Configs"
 CONFIG_SECTIONS = {
     "shared.json": ("crawler", "deployment"),
     "v1.json": ("pretraining", "sft", "rlhf"),
-    "v1_5.json": ("pretraining_v1_5", "sft_v1_5"),
+    "v1_5.json": ("pretraining_v1_5", "sft_v1_5", "rlhf_v1_5"),
 }
 
 

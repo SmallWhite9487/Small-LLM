@@ -55,7 +55,7 @@ const translations = {
     aboutDeployment: "Starts the project's chat application using the selected checkpoint and generation settings. Stop it here when you want to free the model or port.",
     deploymentTip: "The chat app listens on 127.0.0.1. The dashboard can start it locally; exposing either app publicly requires a separate authenticated, HTTPS deployment.",
     crawler: "Web crawler", pretraining: "GPT pretraining", pretraining_v1_5: "GPT v1.5 pretraining", sft: "Supervised fine-tuning", sft_v1_5: "SFT v1.5",
-    rlhf: "Human feedback (RLHF)", deployment: "Deployment",
+    rlhf: "Human feedback (RLHF)", rlhf_v1_5: "Human feedback v1.5 (RLHF)", deployment: "Deployment",
     request_delay_seconds: "Delay between requests (seconds)",
     max_chapters_per_work: "Maximum chapters per work",
     max_download_bytes: "Maximum download size (bytes)",
@@ -229,7 +229,7 @@ const translations = {
     aboutDeployment: "使用指定檢查點和生成參數啟動聊天應用程式。要釋放模型或連接埠時，請在此停止。",
     deploymentTip: "聊天應用程式僅監聽 127.0.0.1。若要公開存取，需另外設定驗證與 HTTPS。",
     crawler: "網頁爬蟲", pretraining: "GPT 預訓練", pretraining_v1_5: "GPT v1.5 預訓練", sft: "監督式微調", sft_v1_5: "SFT v1.5",
-    rlhf: "人類回饋（RLHF）", deployment: "部署",
+    rlhf: "人類回饋（RLHF）", rlhf_v1_5: "人類回饋 v1.5（RLHF）", deployment: "部署",
     request_delay_seconds: "請求間隔（秒）", max_chapters_per_work: "每部作品最多章節數",
     max_download_bytes: "最大下載大小（位元組）", wikisource_timeout_seconds: "Wikisource 請求逾時（秒）",
     wikisource_retries: "Wikisource 重試次數", wikisource_retry_delay_seconds: "Wikisource 重試間隔（秒）",
@@ -364,6 +364,10 @@ const stages = {
     title: "rlhfTitle", description: "rlhfCopy", about: "aboutRlhf", tip: "rlhfTip",
     output: "Models/Small LLM v1/3-RLHF_Checkpoint.pt", number: "03",
   },
+  rlhf_v1_5: {
+    title: "rlhfTitle", description: "rlhfCopy", about: "aboutRlhf", tip: "rlhfTip",
+    output: "Models/v1_5/256M/3-RLHF_candidate.pt", number: "3.5",
+  },
   deployment: {
     title: "deploymentTitle", description: "deploymentCopy", about: "aboutDeployment", tip: "deploymentTip",
     output: "http://127.0.0.1:5002", number: "04",
@@ -428,6 +432,7 @@ function applyLanguage() {
       if (pageStage === "deployment") output = `http://127.0.0.1:${stageConfig.port}`;
       if (pageStage === "pretraining" || pageStage === "pretraining_v1_5") output = stageConfig.checkpoint_path;
       if (pageStage === "sft" || pageStage === "sft_v1_5") output = stageConfig.output_path;
+      if (pageStage === "rlhf" || pageStage === "rlhf_v1_5") output = stageConfig.ppo.output_path;
     }
     $("stageOutput").textContent = output;
     if (pageStage === "deployment" && stageConfig) {
@@ -700,6 +705,7 @@ function renderStageConfig() {
   }
   if (["pretraining", "pretraining_v1_5"].includes(pageStage)) $("stageOutput").textContent = stageConfig.checkpoint_path;
   if (["sft", "sft_v1_5"].includes(pageStage)) $("stageOutput").textContent = stageConfig.output_path;
+  if (["rlhf", "rlhf_v1_5"].includes(pageStage)) $("stageOutput").textContent = stageConfig.ppo.output_path;
 }
 
 function applyLanguageToToggleValues() {

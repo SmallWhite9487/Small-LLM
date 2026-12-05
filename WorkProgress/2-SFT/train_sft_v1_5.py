@@ -297,11 +297,18 @@ def train(config, device, resume=False):
 def main():
     parser = argparse.ArgumentParser(description="Fine-tune a completed v1.5 model.")
     parser.add_argument("--resume", action="store_true", help="Resume at the last completed epoch.")
+    parser.add_argument("--config", type=Path, help="Use a standalone SFT configuration JSON object.")
     args = parser.parse_args()
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     if device.type != "cuda" or not torch.cuda.is_bf16_supported():
         raise RuntimeError("v1.5 SFT requires BF16-capable CUDA.")
-    train(load_config()["sft_v1_5"], device, args.resume)
+    if args.config is not None:
+        config = json.loads(args.config.read_text(encoding="utf-8"))
+        if not isinstance(config, dict):
+            raise ValueError("SFT configuration must be a JSON object.")
+    else:
+        config = load_config()["sft_v1_5"]
+    train(config, device, args.resume)
 
 
 if __name__ == "__main__":
