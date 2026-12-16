@@ -59,6 +59,8 @@ Alternatively, run `START-WebUI.cmd` to use `venv_gpu` and open the dashboard. I
 
 Open `http://127.0.0.1:5012`. The sidebar has pages for the crawler, GPT pretraining, SFT, RLHF, and deployment. On the GPT and SFT pages, use the configuration dropdown to select v1.0 or v1.5; the options edit `Configs/v1.json` or `Configs/v1_5.json` and run their matching scripts. Switching with unsaved edits asks for confirmation. Each page has validated settings, live logs and controls. Use the sidebar switches for English or Traditional Chinese and the light or dark theme. The dashboard starts workflows with the same Python interpreter it uses, so install all dependencies in that environment.
 
+To launch only the model chat deployment, run `START-Deployment.cmd`. It uses `venv_gpu` and opens the chat at `http://127.0.0.1:5002` without starting the training dashboard. The deployment health check is available at `/api/health`.
+
 ## 1. Collect text (optional)
 
 To enable Gemini filtering, copy `.env.example` to `.env` and set `GEMINI_API_KEY` and `GEMINI_MODEL`. Then run:

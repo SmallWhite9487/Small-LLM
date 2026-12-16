@@ -349,6 +349,12 @@ def create_app(
     translation_cache = TranslationCache()
     preference_store = PreferenceStore(preference_path)
 
+    @app.get("/api/health")
+    def api_health():
+        response = jsonify(status="ok")
+        response.headers["Access-Control-Allow-Origin"] = "*"
+        return response
+
     @app.get("/")
     def index():
         return render_template("chat.html", model_info=model_info, allow_training_mode=allow_training_mode)
